@@ -25,11 +25,12 @@ export function RiderOrderButtons({ rider, first, last, onMove }: RiderOrderButt
 type RiderManagerProps = {
   active: Rider[];
   skipped: Rider[];
-  onAdd: (name: string, seconds: number) => void;
-  onDelete: (id: string) => void;
+  onAdd: (name: string, seconds: number) => Promise<boolean>;
+  onDelete: (id: string) => Promise<boolean>;
   onMove: MoveRider;
-  onRename: (id: string, name: string) => void;
-  onDuration: (id: string, seconds: number) => void;
+  onRename: (id: string, name: string) => Promise<boolean>;
+  onDuration: (id: string, seconds: number) => Promise<boolean>;
+  error: string | null;
 };
 
 type ManagerView = { step: "list" } | { step: "add" } | { step: "delete"; rider: Rider };
@@ -38,7 +39,7 @@ function saveOnEnter(event: KeyboardEvent<HTMLInputElement>) {
   if (event.key === "Enter") event.currentTarget.blur();
 }
 
-export function RiderManager({ active, skipped, onAdd, onDelete, onMove, onRename, onDuration }: RiderManagerProps) {
+export function RiderManager({ active, skipped, onAdd, onDelete, onMove, onRename, onDuration, error }: RiderManagerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState<ManagerView>({ step: "list" });
 
@@ -46,7 +47,7 @@ export function RiderManager({ active, skipped, onAdd, onDelete, onMove, onRenam
     setView({ step: "list" });
   }
 
-  function addRider(event: FormEvent<HTMLFormElement>) {
+  async function addRider(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     const nameField = form.elements.namedItem("name") as HTMLInputElement;
@@ -58,30 +59,29 @@ export function RiderManager({ active, skipped, onAdd, onDelete, onMove, onRenam
     }
 
     const durationField = form.elements.namedItem("duration") as HTMLInputElement;
-    onAdd(name, durationField.valueAsNumber);
-    showList();
+    if (await onAdd(name, durationField.valueAsNumber)) showList();
   }
 
   function renderRow(rider: Rider, index?: number) {
     return (
       <li key={rider.id} className={styles.managerRow}>
         <span className={styles.position}>{index === undefined ? "–" : index + 1}</span>
-        <input aria-label={"Name for " + rider.name} defaultValue={rider.name} maxLength={32}
-          onBlur={(event) => {
+        <input key={rider.name} aria-label={"Name for " + rider.name} defaultValue={rider.name} maxLength={32}
+          onBlur={async (event) => {
             const input = event.currentTarget;
             const name = input.value.trim() || rider.name;
             input.value = name;
-            if (name !== rider.name) onRename(rider.id, name);
+            if (name !== rider.name && !await onRename(rider.id, name)) input.value = rider.name;
           }}
           onKeyDown={saveOnEnter} />
-        <input aria-label={"Pull time for " + rider.name + " in seconds"}
+        <input key={rider.seconds} aria-label={"Pull time for " + rider.name + " in seconds"}
           type="number" min={1} max={599} step={1} required defaultValue={rider.seconds}
-          onBlur={(event) => {
+          onBlur={async (event) => {
             const input = event.currentTarget;
             if (!input.validity.valid) {
               input.value = String(rider.seconds);
-            } else if (input.valueAsNumber !== rider.seconds) {
-              onDuration(rider.id, input.valueAsNumber);
+            } else if (input.valueAsNumber !== rider.seconds && !await onDuration(rider.id, input.valueAsNumber)) {
+              input.value = String(rider.seconds);
             }
           }}
           onKeyDown={saveOnEnter} />
@@ -103,6 +103,7 @@ export function RiderManager({ active, skipped, onAdd, onDelete, onMove, onRenam
       </button>
       <dialog ref={dialog} className={styles.dialog + " " + styles.managerDialog}
         aria-labelledby="rider-manager-title" onClose={showList}>
+        {error && <p className={styles.dialogError} role="alert">{error}</p>}
         {view.step === "list" && (
           <>
             <h2 id="rider-manager-title">Manage riders</h2>
@@ -143,10 +144,9 @@ export function RiderManager({ active, skipped, onAdd, onDelete, onMove, onRenam
           </form>
         )}
         {view.step === "delete" && (
-          <form onSubmit={(event) => {
+          <form onSubmit={async (event) => {
             event.preventDefault();
-            onDelete(view.rider.id);
-            showList();
+            if (await onDelete(view.rider.id)) showList();
           }}>
             <h2 id="rider-manager-title">Delete rider</h2>
             <p className={styles.deletePrompt}>Delete {view.rider.name} from the team?</p>

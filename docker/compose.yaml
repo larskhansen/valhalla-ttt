@@ -1,0 +1,26 @@
+name: rider-panel
+
+services:
+  mariadb:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: "${MARIADB_DATABASE:?Set MARIADB_DATABASE}"
+      MARIADB_USER: "${MARIADB_USER:?Set MARIADB_USER}"
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?Set MARIADB_PASSWORD in docker/.env}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+      MARIADB_ROOT_HOST: localhost
+    ports:
+      - "127.0.0.1:${MARIADB_PORT:?Set MARIADB_PORT}:${MARIADB_CONTAINER_PORT:?Set MARIADB_CONTAINER_PORT}"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+      - ./mariadb/001-teams.sql:/docker-entrypoint-initdb.d/001-teams.sql:ro
+      - ./mariadb/002-team-state.sql:/docker-entrypoint-initdb.d/002-team-state.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+volumes:
+  mariadb-data:

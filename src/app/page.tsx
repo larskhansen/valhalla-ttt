@@ -1,219 +1,128 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { RiderManager, RiderOrderButtons } from "./rider-manager";
+import type { Team, TeamSummary } from "@/lib/team";
+import { RidePanel } from "./ride-panel";
+import type { Ride } from "./rotation";
 import {
-  advanceRide,
-  changeDuration,
-  cutPull,
-  eventInput,
-  initialRide,
-  nextThursday,
-  parseEventInput,
-  remainingTime,
-  setLine,
-  type Ride,
-  type Rider,
-} from "./rotation";
+  importLegacyTeam, newRequestKey, readSelection, rememberSelection, teamRequest, TeamRequestError,
+} from "./team-client";
 import styles from "./page.module.css";
 
-const storageKey = "zwift-ttt-ride-v1";
-const eventDate = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Europe/Copenhagen",
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-});
-const eventTime = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "Europe/Copenhagen",
-  hour: "2-digit",
-  minute: "2-digit",
-});
-
-function timeParts(milliseconds: number) {
-  const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
-  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-    .map((value) => String(value).padStart(2, "0"));
-}
-
-type RiderRowProps = {
-  rider: Rider;
-  index?: number;
-  last?: boolean;
-  onMove: (id: string, direction: -1 | 1) => void;
-  onToggle: (id: string) => void;
-};
-
-function RiderRow({ rider, index, last, onMove, onToggle }: RiderRowProps) {
-  return (
-    <li className={index === 0 ? styles.currentRider : undefined}>
-      <span className={styles.position}>{index === undefined ? "–" : index + 1}</span>
-      <div className={styles.riderTitle}>
-        <span className={styles.riderName}>{rider.name}</span>
-        {index === 0 && <span className={styles.riderStatus}>Leader</span>}
-        {index === 1 && <span className={styles.riderStatus}>Next</span>}
-      </div>
-      <div className={styles.duration}>{rider.seconds} s</div>
-      <div className={styles.rowActions}>
-        {index !== undefined && (
-          <RiderOrderButtons rider={rider} first={index === 0} last={last} onMove={onMove} />
-        )}
-        <button type="button" className={styles.skip} data-active={rider.active} onClick={() => onToggle(rider.id)}
-          aria-label={rider.active ? `Sit ${rider.name} out` : `Rejoin rotation with ${rider.name}`}>
-          {rider.active ? "Sit out" : "Rejoin"}
-        </button>
-      </div>
-    </li>
-  );
+function errorMessage(error: unknown, fallback: string) {
+  return error instanceof TeamRequestError ? error.message : fallback;
 }
 
 export default function Home() {
-  const [ride, setRide] = useState(initialRide);
-  const [now, setNow] = useState<number | null>(null);
-  const [eventDraft, setEventDraft] = useState("");
-  const eventDialog = useRef<HTMLDialogElement>(null);
+  const [teams, setTeams] = useState<TeamSummary[] | null>(null);
+  const [team, setTeam] = useState<Team | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [importFailed, setImportFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const operation = useRef(false);
+  const createDialog = useRef<HTMLDialogElement>(null);
+  const creation = useRef<{ name: string; key: string } | null>(null);
 
   useEffect(() => {
-    const updateClock = () => {
-      const currentTime = Date.now();
-      setNow(currentTime);
-      setRide((current) => advanceRide(current, currentTime));
-    };
-
-    const initialize = window.setTimeout(() => {
-      const currentTime = Date.now();
-      let saved = initialRide;
+    let cancelled = false;
+    async function initialize() {
       try {
-        const value = localStorage.getItem(storageKey);
-        if (value) saved = JSON.parse(value) ?? initialRide;
-      } catch {
-        // Keep the default lineup when browser storage is unavailable.
+        const list = await teamRequest<TeamSummary[]>();
+        let imported: Team | null = null;
+        try {
+          imported = await importLegacyTeam();
+        } catch {
+          if (!cancelled) setImportFailed(true);
+        }
+
+        if (imported && !list.some(({ id }) => id === imported.id)) list.push(imported);
+        const selected = imported ?? list.find(({ id }) => id === readSelection()) ?? list[0];
+        const initial = selected && (selected === imported ? imported : await teamRequest<Team>("/" + selected.id));
+        if (cancelled) return;
+        setTeams(list);
+        setTeam(initial ?? null);
+        if (initial) rememberSelection(initial.id);
+      } catch (failure) {
+        if (!cancelled) setError(errorMessage(failure, "Could not load teams. Try again."));
+      } finally {
+        if (!cancelled) setBusy(false);
       }
-      setRide(advanceRide({ ...saved, eventAt: saved.eventAt ?? nextThursday(currentTime) }, currentTime));
-      setNow(currentTime);
-    }, 0);
-
-    const interval = window.setInterval(updateClock, 250);
-    document.addEventListener("visibilitychange", updateClock);
-    return () => {
-      window.clearTimeout(initialize);
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", updateClock);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (ride.eventAt === null) return;
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(ride));
-    } catch {
-      // The timer remains usable without local storage.
     }
-  }, [ride]);
 
-  const active = ride.riders.filter((rider) => rider.active);
-  const skipped = ride.riders.filter((rider) => !rider.active);
-  const [front, next] = active;
-  const running = ride.deadline !== null;
-  const timeLeft = remainingTime(ride, now ?? 0);
-  const pullSeconds = Math.ceil(timeLeft / 1000);
-  const minutes = String(Math.floor(pullSeconds / 60)).padStart(2, "0");
-  const seconds = String(pullSeconds % 60).padStart(2, "0");
-  const eventStarted = now !== null && ride.eventAt !== null && now >= ride.eventAt;
-  const countdown = ride.eventAt !== null && now !== null
-    ? timeParts(ride.eventAt - now) : ["--", "--", "--"];
+    const start = window.setTimeout(() => void initialize(), 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(start);
+    };
+  }, [attempt]);
 
-  function updateRide(change: (current: Ride, time: number) => Ride) {
-    const time = Date.now();
-    setNow(time);
-    setRide((current) => change(advanceRide(current, time), time));
+  function reload() {
+    setBusy(true);
+    setError(null);
+    setImportFailed(false);
+    setAttempt((current) => current + 1);
   }
 
-  function toggleTimer() {
-    updateRide((current, time) => {
-      if (!current.riders.some((rider) => rider.active)) return current;
-      if (current.deadline === null) {
-        return { ...current, deadline: time + current.remaining };
-      }
-      return { ...current, deadline: null, remaining: remainingTime(current, time) };
-    });
+  async function run(work: () => Promise<void>, fallback: string) {
+    if (operation.current) return false;
+    operation.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+      return true;
+    } catch (failure) {
+      if (failure instanceof TeamRequestError && failure.team) setTeam(failure.team);
+      setError(errorMessage(failure, fallback));
+      return false;
+    } finally {
+      operation.current = false;
+      setBusy(false);
+    }
   }
 
-  function extendPull() {
-    updateRide((current, time) => {
-      if (!current.riders.some((rider) => rider.active)) return current;
-      return {
-        ...current,
-        total: current.total + 10_000,
-        remaining: remainingTime(current, time) + 10_000,
-        deadline: current.deadline === null ? null : current.deadline + 10_000,
-      };
-    });
+  function selectTeam(id: number) {
+    return run(async () => {
+      setTeam(await teamRequest<Team>("/" + id));
+      rememberSelection(id);
+    }, "Could not switch teams. Try again.");
   }
 
-  function moveRider(id: string, direction: -1 | 1) {
-    updateRide((current, time) => {
-      const line = current.riders.filter((rider) => rider.active);
-      const index = line.findIndex((rider) => rider.id === id);
-      const destination = index + direction;
-      if (index < 0 || !line[destination]) return current;
-
-      [line[index], line[destination]] = [line[destination], line[index]];
-      return setLine(current, [...line, ...current.riders.filter((rider) => !rider.active)], time);
-    });
-  }
-
-  function toggleRider(id: string) {
-    updateRide((current, time) => {
-      const rider = current.riders.find((entry) => entry.id === id);
-      if (!rider) return current;
-
-      const others = current.riders.filter((entry) => entry.id !== id);
-      return setLine(current, [...others, { ...rider, active: !rider.active }], time);
-    });
-  }
-
-  function saveEvent(event: FormEvent<HTMLFormElement>) {
+  async function createTeam(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const eventAt = parseEventInput(eventDraft);
-    if (eventAt === null) {
-      const input = event.currentTarget.elements.namedItem("event") as HTMLInputElement;
-      input.setCustomValidity("Choose a valid date and time in Copenhagen time.");
+    const form = event.currentTarget;
+    const input = form.elements.namedItem("name") as HTMLInputElement;
+    const name = input.value.trim();
+    if (!name) {
+      input.setCustomValidity("Enter a team name.");
       input.reportValidity();
       return;
     }
-    updateRide((current) => ({ ...current, eventAt }));
-    eventDialog.current?.close();
+
+    const created = await run(async () => {
+      if (creation.current?.name !== name) creation.current = { name, key: newRequestKey() };
+      const { key } = creation.current;
+      const saved = await teamRequest<Team>("", "POST", { name, key });
+      setTeams((list) => [...(list ?? []).filter(({ id }) => id !== saved.id), { id: saved.id, name: saved.name }]);
+      setTeam(saved);
+      rememberSelection(saved.id);
+    }, "Could not create the team. Try again.");
+    if (created) {
+      creation.current = null;
+      form.reset();
+      createDialog.current?.close();
+    }
   }
 
-  function addRider(name: string, seconds: number) {
-    const rider = {
-      id: globalThis.crypto?.randomUUID?.() ?? String(Date.now()),
-      name,
-      seconds,
-      active: true,
-    };
-    updateRide((current, time) => setLine(current, [...current.riders, rider], time));
+  function saveRide(ride: Ride) {
+    if (!team) return Promise.resolve(false);
+    return run(async () => {
+      setTeam(await teamRequest<Team>("/" + team.id, "PUT", { revision: team.revision, ride }));
+    }, "Could not save the rotation. Try again.");
   }
 
-  function deleteRider(id: string) {
-    updateRide((current, time) => setLine(
-      current,
-      current.riders.filter((rider) => rider.id !== id),
-      time,
-    ));
-  }
-
-  function renameRider(id: string, name: string) {
-    updateRide((current) => ({
-      ...current,
-      riders: current.riders.map((rider) => rider.id === id ? { ...rider, name } : rider),
-    }));
-  }
-
-  function setDuration(id: string, seconds: number) {
-    updateRide((current, time) => changeDuration(current, id, seconds, time));
-  }
+  const teamOptions = [...(teams ?? [])].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
 
   return (
     <main className={styles.dashboard}>
@@ -222,103 +131,45 @@ export default function Home() {
         <h1>Zwift <span>TTT</span></h1>
       </header>
 
-      <section className={styles.event} aria-labelledby="event-title">
-        <div className={styles.eventHeader}>
-          <div>
-            <h2 id="event-title"><span aria-hidden="true" /> Next event</h2>
-            <p>{ride.eventAt === null ? "Thursday · 19:00 Copenhagen time" :
-              `${eventDate.format(ride.eventAt)} · ${eventTime.format(ride.eventAt)} Copenhagen time`}</p>
+      {teams && (
+        <div className={styles.teamBar}>
+          <div className={styles.teamPicker}>
+            <label htmlFor="active-team">Team</label>
+            <select id="active-team" value={team?.id ?? ""} disabled={busy || !teams.length}
+              onChange={(event) => void selectTeam(Number(event.currentTarget.value))}>
+              {!teams.length && <option value="">No teams yet</option>}
+              {teamOptions.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+            </select>
           </div>
-          <button type="button" className={styles.eventEdit} onClick={() => {
-            setEventDraft(eventInput(ride.eventAt ?? nextThursday(Date.now())));
-            eventDialog.current?.showModal();
-          }}>Edit time</button>
+          <button type="button" className={styles.add} disabled={busy} onClick={() => {
+            setError(null);
+            createDialog.current?.showModal();
+          }}>Create team</button>
         </div>
-        <div className={styles.countdown} role="timer" aria-label="Time until the event starts">
-          {countdown.map((part, index) => (
-            <div className={styles.timeGroup} key={index}>
-              <span className={styles.eventDigits}>{part}</span>
-              <span className={styles.unit}>{["Hours", "Minutes", "Seconds"][index]}</span>
-            </div>
-          ))}
-        </div>
-        {eventStarted && <p className={styles.eventStarted}>Event start time reached</p>}
-      </section>
+      )}
 
-      <section className={styles.pull} aria-label="Pull timer">
-        <div className={styles.pullStats}>
-          <div>
-            <h2 className={styles.pullLabel}><span aria-hidden="true" /> Leader</h2>
-            <p className={styles.front} aria-live="polite">{front?.name ?? "—"}</p>
-          </div>
-          <div className={styles.pullCenter}>
-            <p className={styles.pullLabel}>Time left</p>
-            <p className={styles.pullTime} role="timer" aria-label="Time left on the current pull">
-              {front ? `${minutes}:${seconds}` : "—"}
-            </p>
-          </div>
-          <div className={styles.pullNext}>
-            <p className={styles.pullLabel}>Next</p>
-            <p className={styles.next} aria-live="polite">{next?.name ?? "—"}</p>
-          </div>
-        </div>
-        <div className={styles.progress} aria-hidden="true">
-          <div style={{ width: `${ride.total ? timeLeft / ride.total * 100 : 0}%` }} />
-        </div>
-        <div className={styles.controls}>
-          <button type="button" className={styles.start} onClick={toggleTimer} disabled={!front}>
-            <span className={running ? styles.pauseIcon : styles.playIcon} aria-hidden="true" />
-            {running ? "Pause timer" : "Start timer"}
-          </button>
-          <button type="button" className={styles.extend} onClick={extendPull} disabled={!front}>+10 sec</button>
-          <button type="button" className={styles.cut} onClick={() => updateRide(cutPull)} disabled={!next}>
-            Next rider <span aria-hidden="true">→</span>
-          </button>
-        </div>
-      </section>
+      {busy && !teams && <p className={styles.teamStatus} role="status">Loading teams…</p>}
+      {error && <p className={styles.teamStatus} role="alert">{error}</p>}
+      {importFailed && (
+        <p className={styles.teamStatus} role="alert">
+          The browser rotation is still saved here. <button type="button" className={styles.extend}
+            disabled={busy} onClick={reload}>Retry import</button>
+        </p>
+      )}
+      {!teams && error && <button type="button" className={styles.add} onClick={reload}>Retry loading teams</button>}
+      {team && <RidePanel key={team.id} savedRide={team.ride} error={error} busy={busy} onSave={saveRide} />}
 
-      <section className={styles.roster} aria-labelledby="roster-title">
-        <header className={styles.rosterHeader}>
-          <div>
-            <h2 id="roster-title">Rider rotation</h2>
-            <p>{active.length} {active.length === 1 ? "rider" : "riders"} in rotation</p>
-          </div>
-          <RiderManager active={active} skipped={skipped} onAdd={addRider} onDelete={deleteRider}
-            onMove={moveRider} onRename={renameRider} onDuration={setDuration} />
-        </header>
-        {active.length > 0 && <div className={styles.lineHeading} aria-hidden="true"><span>Pull time</span></div>}
-        <ol className={styles.line} aria-label="Active rider order">
-          {active.map((rider, index) => (
-            <RiderRow key={rider.id} rider={rider} index={index} last={index === active.length - 1}
-              onMove={moveRider} onToggle={toggleRider} />
-          ))}
-        </ol>
-        {active.length === 0 && <p className={styles.empty}>No active riders.</p>}
-        {skipped.length > 0 && (
-          <div className={styles.skipped}>
-            <h3>Sitting out</h3>
-            <ul className={styles.line}>
-              {skipped.map((rider) => (
-                <RiderRow key={rider.id} rider={rider}
-                  onMove={moveRider} onToggle={toggleRider} />
-              ))}
-            </ul>
-          </div>
-        )}
-      </section>
-
-      <dialog ref={eventDialog} className={styles.dialog} aria-labelledby="event-dialog-title">
-        <form onSubmit={saveEvent}>
-          <h2 id="event-dialog-title">Edit event time</h2>
-          <label htmlFor="event">Date and time in Copenhagen time</label>
-          <input id="event" name="event" type="datetime-local" value={eventDraft} required
-            onChange={(event) => {
-              event.currentTarget.setCustomValidity("");
-              setEventDraft(event.currentTarget.value);
-            }} />
+      <dialog ref={createDialog} className={styles.dialog} aria-labelledby="create-team-title">
+        <form onSubmit={createTeam}>
+          <h2 id="create-team-title">Create team</h2>
+          <label htmlFor="new-team-name">Team name</label>
+          <input id="new-team-name" name="name" maxLength={100} autoFocus required disabled={busy}
+            onChange={(event) => event.currentTarget.setCustomValidity("")} />
+          {error && <p className={styles.dialogError} role="alert">{error}</p>}
           <div className={styles.dialogActions}>
-            <button type="button" className={styles.extend} onClick={() => eventDialog.current?.close()}>Cancel</button>
-            <button type="submit" className={styles.start}>Save time</button>
+            <button type="button" className={styles.extend} disabled={busy}
+              onClick={() => createDialog.current?.close()}>Cancel</button>
+            <button type="submit" className={styles.start} disabled={busy}>Create team</button>
           </div>
         </form>
       </dialog>

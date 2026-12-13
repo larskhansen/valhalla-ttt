@@ -517,3 +517,52 @@
 @media (prefers-reduced-motion: reduce) {
   .progress div { transition: none; }
 }
+
+.teamBar, .teamPicker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.teamBar {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.teamPicker {
+  min-width: 0;
+  flex: 1;
+  color: #f9fbf5;
+  font-weight: 750;
+}
+
+.teamPicker select {
+  min-width: 0;
+  max-width: 100%;
+  flex: 1;
+  border: 1px solid #ffffff3b;
+  border-radius: 9px;
+  min-height: 42px;
+  padding: 0 10px;
+  background: var(--night);
+  color: inherit;
+  font: inherit;
+}
+
+.ridePanel {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  display: grid;
+  gap: 16px;
+}
+
+.teamStatus {
+  color: #f9fbf5;
+  font-size: 14px;
+}
+
+.dialogError {
+  margin-block: 8px;
+  color: inherit;
+}
