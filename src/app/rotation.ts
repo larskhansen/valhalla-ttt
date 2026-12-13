@@ -1,0 +1,136 @@
+export type Rider = {
+  id: string;
+  name: string;
+  seconds: number;
+  active: boolean;
+};
+
+export type Ride = {
+  riders: Rider[];
+  deadline: number | null;
+  remaining: number;
+  total: number;
+  eventAt: number | null;
+};
+
+const copenhagenInput = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/Copenhagen",
+  dateStyle: "short",
+  timeStyle: "short",
+});
+
+export function eventInput(time: number) {
+  return copenhagenInput.format(time).replace(" ", "T");
+}
+
+export function parseEventInput(value: string) {
+  const wallTime = Date.parse(value + "Z");
+
+  // Denmark uses UTC+2 in summer and UTC+1 in winter.
+  for (const offset of [2, 1]) {
+    const candidate = wallTime - offset * 3_600_000;
+    if (Number.isFinite(candidate) && eventInput(candidate) === value) {
+      return candidate;
+    }
+  }
+
+  return null;
+}
+
+export function nextThursday(now: number) {
+  const date = new Date(eventInput(now).slice(0, 10) + "T19:00Z");
+  date.setUTCDate(date.getUTCDate() + ((4 - date.getUTCDay() + 7) % 7));
+
+  const eventAt = parseEventInput(date.toISOString().slice(0, 16))!;
+  if (eventAt > now) return eventAt;
+
+  date.setUTCDate(date.getUTCDate() + 7);
+  return parseEventInput(date.toISOString().slice(0, 16))!;
+}
+
+export const initialRide: Ride = {
+  riders: ["Gaz", "Stefan", "Yannick", "Steve"].map((name) => ({
+    id: name.toLowerCase(),
+    name,
+    seconds: 60,
+    active: true,
+  })),
+  deadline: null,
+  remaining: 60_000,
+  total: 60_000,
+  eventAt: null,
+};
+
+export function remainingTime(ride: Ride, now: number) {
+  return ride.deadline === null ? ride.remaining : Math.max(0, ride.deadline - now);
+}
+
+export function changeDuration(ride: Ride, id: string, seconds: number, now: number): Ride {
+  const rider = ride.riders.find((entry) => entry.id === id);
+  if (!rider || rider.seconds === seconds) return ride;
+
+  const riders = ride.riders.map((entry) => entry.id === id ? { ...entry, seconds } : entry);
+  if (ride.riders.find((entry) => entry.active)?.id !== id) return { ...ride, riders };
+
+  const adjustment = (seconds - rider.seconds) * 1000;
+  const total = ride.total + adjustment;
+  const remaining = remainingTime(ride, now) + adjustment;
+  const running = ride.deadline !== null;
+
+  if (remaining <= 0) {
+    const next = advanceRide({ ...ride, riders, deadline: now }, now);
+    return running ? next : { ...next, deadline: null };
+  }
+
+  return { ...ride, riders, total, remaining, deadline: running ? now + remaining : null };
+}
+
+export function setLine(ride: Ride, riders: Rider[], now: number) {
+  const previous = ride.riders.find((rider) => rider.active);
+  const front = riders.find((rider) => rider.active);
+  if (previous?.id === front?.id) return { ...ride, riders };
+
+  const total = (front?.seconds ?? 0) * 1000;
+  return {
+    ...ride,
+    riders,
+    total,
+    remaining: total,
+    deadline: front && ride.deadline !== null ? now + total : null,
+  };
+}
+
+export function cutPull(ride: Ride, now: number) {
+  const active = ride.riders.filter((rider) => rider.active);
+  const front = active.shift();
+  if (!front) return ride;
+
+  const riders = [...active, front, ...ride.riders.filter((rider) => !rider.active)];
+  return setLine(ride, riders, now);
+}
+
+export function advanceRide(ride: Ride, now: number): Ride {
+  if (ride.deadline === null || ride.deadline > now) return ride;
+
+  const active = ride.riders.filter((rider) => rider.active);
+  if (!active.length) return ride;
+
+  let deadline = ride.deadline;
+  const cycle = active.reduce((duration, rider) => duration + rider.seconds * 1000, 0);
+  deadline += Math.floor((now - deadline) / cycle) * cycle;
+
+  let total = 0;
+  while (deadline <= now) {
+    active.push(active.shift()!);
+    total = active[0].seconds * 1000;
+    deadline += total;
+  }
+
+  return {
+    ...ride,
+    riders: [...active, ...ride.riders.filter((rider) => !rider.active)],
+    deadline,
+    total,
+    remaining: total,
+  };
+}
