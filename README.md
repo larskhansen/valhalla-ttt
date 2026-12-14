@@ -10,36 +10,41 @@ Turn on **Countdown sound** before the event to hear the final ten seconds and a
 
 ## Run the app in Docker
 
-From the directory containing `package.json`, start the entire stack with Docker Compose.
-
-```sh
-docker compose up
-```
-
-Open [http://localhost:3000](http://localhost:3000/). Compose builds the web image with ESLint and Jest, then starts the web app once MariaDB is healthy. MariaDB stores team data in a persistent volume.
-
-Use `docker compose up -d` to run in the background or `docker compose up --build` to rebuild after changing the source. Stop the stack with `docker compose down`.
-
-The default database credentials are for local development. Both published ports bind to localhost. If you already configured a password in `docker/.env`, Compose uses it for both services. See the [MariaDB guide](docker/mariadb/README.md) for credentials and schema updates.
-
-## Run the app from the terminal
-
-Use Node.js 24 and npm. Start only the database with Compose.
-
-```sh
-docker compose up -d --wait mariadb
-npm ci
-```
-
-Set `MARIADB_PASSWORD` in `.env.local` to the password used by Compose. If you use the default Compose configuration, add this line.
+Set all five database connection variables in `docker/.env` or `docker/.env.local`. When both files exist, `docker/.env.local` overrides matching values. Use Docker Compose 2.24 or later.
 
 ```dotenv
+MARIADB_HOST=
+MARIADB_PORT=
+MARIADB_DATABASE=
+MARIADB_USER=
 MARIADB_PASSWORD=
 ```
 
-Next.js connects to the configured MariaDB host and port by default. If you changed the published database port, set the same `MARIADB_PORT` in `.env.local`.
+From the directory containing `package.json`, start the web app.
 
 ```sh
+cd docker
+docker compose up
+```
+
+Open [http://localhost:3000](http://localhost:3000/). The Dockerfile runs ESLint and Jest before building the production app. See the [MariaDB guide](docker/mariadb/README.md) for schema setup.
+
+Use `docker compose up -d` to run in the background or `docker compose up --build` to rebuild after changing the source. Stop the web app with `docker compose down`.
+
+## Run the app from the terminal
+
+Use Node.js 24 and npm. Set all five database connection variables in `.env` or `.env.local` next to `package.json`.
+
+```dotenv
+MARIADB_HOST=
+MARIADB_PORT=
+MARIADB_DATABASE=
+MARIADB_USER=
+MARIADB_PASSWORD=
+```
+
+```sh
+npm ci
 npm run dev
 ```
 
@@ -47,19 +52,15 @@ Open [http://localhost:3000](http://localhost:3000/). To run a production build 
 
 ## Set up a team login
 
-Team accounts are provisioned from the terminal. Start MariaDB and run the migrations before setting a password. Run the following in Bash or Zsh, then enter the password when prompted.
+Run the team login command from the directory containing `package.json`.
 
 ```sh
-docker compose up -d --wait mariadb
-docker compose run --rm migrate
-printf 'Team password: '
-IFS= read -rs RIDER_PANEL_PASSWORD
-printf '\n'
-printf '%s' "$RIDER_PANEL_PASSWORD" | npm run team:login -- sausage
-unset RIDER_PANEL_PASSWORD
+npm run team:login
 ```
 
-The username is the default team name. To attach a login to a differently named team, pass its existing name as a second argument, for example `npm run team:login -- sausage "Sausage Racing"`. The command uses the MariaDB settings in `.env.local` or the local defaults. Running it again for an existing account changes the password and signs out its sessions. Use HTTPS when serving the app outside localhost.
+Enter the team username and password when prompted. The terminal hides the password as you type. You can also supply the username as an argument with `npm run team:login -- sausage`. To attach a login to a differently named team, supply its name as a second argument, for example `npm run team:login -- sausage "Sausage Racing"`.
+
+When `docker/.env` or `docker/.env.local` exists, the command uses the web service’s database settings from Docker Compose. For a terminal-only installation, it uses `.env` and `.env.local` next to `package.json`. Explicit `MARIADB_HOST` and other `MARIADB_*` environment settings can target a different database. Running the command again for an existing account changes the password and signs out its sessions. Use HTTPS when serving the app outside localhost.
 
 ## Import a previous rider rotation
 

@@ -6,8 +6,17 @@ import { getTeam } from "@/lib/team-store";
 import styles from "./page.module.css";
 
 const Dashboard = async () => {
-  const id = await signedInTeam();
-  const team = id === null ? null : await getTeam(id);
+  let team: Awaited<ReturnType<typeof getTeam>>;
+  try {
+    const id = await signedInTeam();
+    team = id === null ? null : await getTeam(id);
+  } catch {
+    return (
+      <p className={styles.teamStatus} role="alert">
+        Could not load the team. Try again.
+      </p>
+    );
+  }
   return team ? <TeamPanel initialTeam={team} /> : <TeamLogin />;
 };
 

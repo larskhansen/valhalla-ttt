@@ -3,23 +3,16 @@ import mariadb, {
   type PoolConnection,
   type UpsertResult,
 } from "mariadb";
+import { databaseOptions } from "./database-options.mjs";
 import { assignRiderColors, isRiderColor, maxRiders } from "./rider-colors";
 import { isThursdayTime, type Ride } from "./rotation";
 import type { Team, TeamSummary } from "./team";
 
 const server = globalThis as typeof globalThis & { riderPanelPool?: Pool };
 
-export const db = () => {
-  const password = process.env.MARIADB_PASSWORD;
-  if (!password) {
-    throw new Error("Missing MARIADB_PASSWORD");
-  }
-  return (server.riderPanelPool ??= mariadb.createPool({
-    host: process.env.MARIADB_HOST,
-    port: Number(process.env.MARIADB_PORT),
-    database: process.env.MARIADB_DATABASE,
-    user: process.env.MARIADB_USER,
-    password,
+export const db = () =>
+  (server.riderPanelPool ??= mariadb.createPool({
+    ...databaseOptions(process.env),
     connectionLimit: 5,
     acquireTimeout: 5000,
     insertIdAsNumber: true,
@@ -27,7 +20,6 @@ export const db = () => {
     checkNumberRange: true,
     dateStrings: true,
   }));
-};
 
 const transaction = async <T>(
   work: (connection: PoolConnection) => Promise<T>,

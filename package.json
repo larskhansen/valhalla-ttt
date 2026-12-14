@@ -9,7 +9,7 @@
     "lint": "eslint",
     "prettier": "prettier --write src scripts eslint.config.mjs jest.config.mjs next.config.ts package.json tsconfig.json",
     "test": "jest",
-    "team:login": "node --env-file-if-exists=.env.local scripts/set-team-login.mjs"
+    "team:login": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/set-team-login.mjs"
   },
   "dependencies": {
     "mariadb": "3.5.5",

@@ -28,8 +28,8 @@ export const GET = async (
     }
     const team = await getTeam(id);
     return team ? Response.json(team) : missingTeam();
-  } catch (error) {
-    console.error("Could not load team", error);
+  } catch {
+    console.error("Could not load team.");
     return Response.json(
       { error: "Could not load the team. Try again." },
       { status: 503 },
@@ -81,8 +81,8 @@ export const PUT = async (
           { status: 409 },
         )
       : missingTeam();
-  } catch (error) {
-    console.error("Could not update team", error);
+  } catch {
+    console.error("Could not update team.");
     return Response.json(
       { error: "Could not save the rotation. Try again." },
       { status: 503 },

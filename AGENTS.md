@@ -12,9 +12,9 @@ Write all project documentation and user-facing interface text in English, inclu
 
 ## Teams and MariaDB
 
-- The app reads server-side MariaDB settings. Local Next.js defaults to the configured MariaDB host and port. The root `compose.yaml` includes the stack in `docker/compose.yaml`. The Compose web service uses the configured MariaDB host and port and shares the database password. `docker compose up -d --wait mariadb` starts only MariaDB for terminal development. Keep credential files out of source control.
+- Run Docker Compose from `docker`. The web service loads `MARIADB_*` from `docker/.env` and `docker/.env.local`, with the latter taking precedence. Terminal development loads the files next to `package.json`. Keep database connection values in local environment files or runtime environment variables. Exclude local environment files from source control and the Docker build context.
 - Preserve the team revision check and the write transaction when changing how rotations are saved. The API returns the latest team with HTTP 409 when a client submits an outdated revision.
-- Legacy browser storage belongs to its original origin. Preserve the retry key for the import and retain the original browser copy. An existing database volume needs migrations applied explicitly because the MariaDB image runs initialization scripts only for a new volume.
+- Legacy browser storage belongs to its original origin. Preserve the retry key for the import and retain the original browser copy. Apply pending SQL migrations to the Synology database with a database administrator account.
 
 ## Verification
 
