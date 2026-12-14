@@ -1,0 +1,127 @@
+:where(.button) {
+  min-height: 42px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 0 14px;
+  white-space: nowrap;
+  color: var(--ink);
+  background: transparent;
+}
+
+.button {
+  font-size: var(--button-font-size, 13px);
+  font-weight: 750;
+}
+
+.extend {
+  composes: button;
+}
+
+.add {
+  composes: button;
+}
+
+.start {
+  composes: button;
+  color: #f8faf5;
+  background: var(--night);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.start:hover:not(:disabled) {
+  background: #354359;
+}
+
+.extend,
+.add {
+  border-color: #dce3db;
+  background: #f4f6f1;
+}
+
+.extend:hover:not(:disabled),
+.add:hover {
+  background: #e7ece5;
+}
+
+.position {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  background: #e9eee7;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #44546a;
+  font-variant-numeric: tabular-nums;
+}
+
+.rowActions {
+  display: flex;
+  justify-content: end;
+  align-items: center;
+  gap: 5px;
+}
+
+.dialog {
+  width: min(440px, 100% - 32px);
+  padding: 22px;
+  border: 0;
+  border-radius: 16px;
+  color: var(--ink);
+  background: var(--white);
+}
+
+.dialog::backdrop {
+  background: #111a2bb8;
+}
+.dialog form {
+  display: grid;
+  gap: 10px;
+}
+.dialog h2 {
+  font-size: 22px;
+  margin-bottom: 6px;
+}
+.dialog label {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.dialog input {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid #cdd8cf;
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+}
+
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+@media (max-width: 570px) {
+  .position {
+    width: 24px;
+    height: 26px;
+  }
+  .rowActions {
+    gap: 3px;
+  }
+}
+
+.dialogError {
+  margin-block: 8px;
+  color: inherit;
+}

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import "./globals.css";
+import "./global.css";
 
 export const metadata: Metadata = {
   title: "Valhalla TTT",
+  icons: { icon: "/favicon.ico" },
   description:
     "Event countdown, pull timer and rider rotation for Valhalla team time trials.",
 };

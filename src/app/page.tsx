@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Team, TeamSummary } from "@/lib/team";
-import { RidePanel } from "./ride-panel";
-import type { Ride } from "./rotation";
+import { RidePanel } from "@/components/ride-panel/ride-panel";
+import type { Ride } from "@/lib/rotation";
 import {
   importLegacyTeam,
   newRequestKey,
@@ -11,7 +11,8 @@ import {
   rememberSelection,
   teamRequest,
   TeamRequestError,
-} from "./team-client";
+} from "@/lib/team-client";
+import shared from "../styles/shared.module.css";
 import styles from "./page.module.css";
 
 const errorMessage = (error: unknown, fallback: string) => {
@@ -199,7 +200,7 @@ const Home = () => {
           </div>
           <button
             type="button"
-            className={styles.add}
+            className={shared.add}
             disabled={busy}
             onClick={() => {
               setError(null);
@@ -226,7 +227,7 @@ const Home = () => {
           The browser rotation is still saved here.{" "}
           <button
             type="button"
-            className={styles.extend}
+            className={shared.extend}
             disabled={busy}
             onClick={reload}
           >
@@ -235,7 +236,7 @@ const Home = () => {
         </p>
       )}
       {!teams && error && (
-        <button type="button" className={styles.add} onClick={reload}>
+        <button type="button" className={shared.add} onClick={reload}>
           Retry loading teams
         </button>
       )}
@@ -251,7 +252,7 @@ const Home = () => {
 
       <dialog
         ref={createDialog}
-        className={styles.dialog}
+        className={shared.dialog}
         aria-labelledby="create-team-title"
       >
         <form onSubmit={createTeam}>
@@ -267,20 +268,20 @@ const Home = () => {
             onChange={(event) => event.currentTarget.setCustomValidity("")}
           />
           {error && (
-            <p className={styles.dialogError} role="alert">
+            <p className={shared.dialogError} role="alert">
               {error}
             </p>
           )}
-          <div className={styles.dialogActions}>
+          <div className={shared.dialogActions}>
             <button
               type="button"
-              className={styles.extend}
+              className={shared.extend}
               disabled={busy}
               onClick={() => createDialog.current?.close()}
             >
               Cancel
             </button>
-            <button type="submit" className={styles.start} disabled={busy}>
+            <button type="submit" className={shared.start} disabled={busy}>
               Create team
             </button>
           </div>

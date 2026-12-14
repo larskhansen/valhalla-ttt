@@ -1,4 +1,4 @@
-import type { Ride, Rider } from "@/app/rotation";
+import type { Ride, Rider } from "./rotation";
 
 const earliestEvent = Date.UTC(1000, 0, 1);
 const latestEvent = Date.UTC(9999, 11, 31, 23, 59, 59, 999);

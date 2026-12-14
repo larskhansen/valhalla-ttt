@@ -1,0 +1,160 @@
+.position {
+  composes: position from "../../styles/shared.module.css";
+}
+
+.arrow {
+  composes: button from "../../styles/shared.module.css";
+  border-color: #dce3db;
+  background: #f4f6f1;
+}
+
+.arrow:hover:not(:disabled) {
+  background: #e7ece5;
+}
+
+.arrow {
+  min-height: 36px;
+  border-radius: 8px;
+}
+
+.arrow {
+  padding: 0;
+  width: 36px;
+  --button-font-size: 17px;
+  line-height: 1;
+}
+
+dialog.managerDialog {
+  width: min(660px, 100% - 24px);
+}
+
+.managerDialog h2 {
+  font-weight: 850;
+  line-height: 1.15;
+  letter-spacing: -0.05em;
+}
+
+.managerDialog p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.managerToolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0;
+}
+
+.managerList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.managerHeading,
+.managerRow {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 91px 145px;
+  align-items: center;
+  gap: 8px;
+}
+
+.managerHeading {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.managerHeading span:first-child {
+  grid-column: 2;
+}
+
+.managerRow {
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.managerDialog .managerRow input {
+  min-height: 36px;
+  padding: 4px 7px;
+  font-size: 16px;
+}
+.managerDialog .managerRow input[type="number"] {
+  text-align: center;
+}
+
+.managerSkipped {
+  margin-top: 16px;
+}
+.managerSkipped h3 {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.managerDelete,
+.deleteConfirm {
+  min-height: 42px;
+  padding: 0 12px;
+  border: 1px solid #edcec7;
+  border-radius: 9px;
+  background: #faeae6;
+  color: #842d25;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.managerDelete {
+  min-height: 36px;
+}
+.managerDelete:hover {
+  background: #f5d9d3;
+}
+.deleteConfirm {
+  background: #942e24;
+  border-color: #942e24;
+  color: white;
+}
+.deleteConfirm:hover {
+  background: #74251e;
+}
+.deletePrompt {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 470px) {
+  dialog.managerDialog {
+    padding: 14px;
+  }
+  .managerHeading,
+  .managerRow {
+    grid-template-columns: 23px minmax(0, 1fr) 57px 105px;
+    gap: 4px;
+  }
+  .managerRow .position {
+    width: 23px;
+  }
+  .managerRow .arrow {
+    width: 28px;
+  }
+  .managerDialog .managerRow input {
+    padding-inline: 5px;
+  }
+  .managerDelete {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+  .open {
+    padding-inline: 9px;
+  }
+}
+
+@media (max-width: 570px) {
+  dialog.managerDialog h2 {
+    font-size: 20px;
+  }
+  .arrow {
+    width: 30px;
+  }
+}

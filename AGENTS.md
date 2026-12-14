@@ -1,3 +1,27 @@
+# RiderPanel
+
+## Project language
+
+Write all project documentation and user-facing interface text in English, including labels, help text, and messages.
+
+## Project layout
+
+- Work in `www`, the npm project and Docker build context. The App Router files live in `src/app`. Keep top-level page styles in `src/app/page.module.css` and route handlers under `src/app/api`.
+- Give each component TSX file outside the App Router its own folder under `src/components` and a colocated CSS module. Put CSS shared by the page and components in `src/styles/shared.module.css`. Check the CSS cascade at the 470 px and 570 px breakpoints when moving rules. The global `button, input` font reset takes precedence over a selector with zero specificity.
+- The timer and Copenhagen date calculations are in `src/lib/rotation.ts`. Preserve the timestamp-based rotation when the page reloads or the clock catches up. The sound scheduler lives with the ride panel. Browsers require a user gesture to enable sound, and the scheduler must cancel pending cues when the pull deadline changes.
+
+## Teams and MariaDB
+
+- The app reads server-side MariaDB settings. Local Next.js defaults to the configured MariaDB host and port. The web container uses the configured MariaDB host and port on `rider-panel_default`. Both use the same credentials from the local setup. Keep credential files out of source control.
+- Preserve the team revision check and the write transaction when changing how rotations are saved. The API returns the latest team with HTTP 409 when a client submits an outdated revision.
+- Legacy browser storage belongs to its original origin. Preserve the retry key for the import and retain the original browser copy. An existing database volume needs migrations applied explicitly because the MariaDB image runs initialization scripts only for a new volume.
+
+## Verification
+
+- Use `npm run prettier && npm run lint` and `npm test`. ESLint requires arrow functions and braces on control flow.
+- Jest uses the Next.js adapter and runs the API tests with a mocked data layer. Register the mock before loading the route modules with `jest.requireActual` so they pick up the mock under the Next.js transformer.
+- Run `docker build -f docker/Dockerfile .` to verify the container build. The Dockerfile runs lint and Jest before the Next.js standalone build. The runtime stage copies the standalone server, static assets and `public`.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know

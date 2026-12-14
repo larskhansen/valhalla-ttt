@@ -5,6 +5,8 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
+RUN npm run lint
+RUN npm test -- --ci
 RUN NEXT_STANDALONE=1 npm run build
 
 FROM node:24-bookworm-slim AS runtime

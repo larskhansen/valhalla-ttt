@@ -1,4 +1,4 @@
-import { nextThursday, type Ride } from "@/app/rotation";
+import { nextThursday, type Ride } from "./rotation";
 
 export type TeamSummary = {
   id: number;

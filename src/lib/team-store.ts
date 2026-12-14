@@ -3,7 +3,7 @@ import mariadb, {
   type PoolConnection,
   type UpsertResult,
 } from "mariadb";
-import type { Ride } from "@/app/rotation";
+import type { Ride } from "./rotation";
 import type { Team, TeamSummary } from "./team";
 
 const server = globalThis as typeof globalThis & { riderPanelPool?: Pool };

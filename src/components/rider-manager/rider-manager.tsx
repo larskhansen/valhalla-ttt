@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import type { Rider } from "./rotation";
-import styles from "./page.module.css";
+import type { Rider } from "@/lib/rotation";
+import shared from "../../styles/shared.module.css";
+import styles from "./rider-manager.module.css";
 
 type MoveRider = (id: string, direction: -1 | 1) => void;
 
@@ -142,7 +143,7 @@ export const RiderManager = ({
           }}
           onKeyDown={saveOnEnter}
         />
-        <div className={styles.rowActions}>
+        <div className={shared.rowActions}>
           {index !== undefined && (
             <RiderOrderButtons
               rider={rider}
@@ -168,19 +169,19 @@ export const RiderManager = ({
     <>
       <button
         type="button"
-        className={styles.add}
+        className={shared.add + " " + styles.open}
         onClick={() => dialog.current?.showModal()}
       >
         Manage riders
       </button>
       <dialog
         ref={dialog}
-        className={styles.dialog + " " + styles.managerDialog}
+        className={shared.dialog + " " + styles.managerDialog}
         aria-labelledby="rider-manager-title"
         onClose={showList}
       >
         {error && (
-          <p className={styles.dialogError} role="alert">
+          <p className={shared.dialogError} role="alert">
             {error}
           </p>
         )}
@@ -190,7 +191,7 @@ export const RiderManager = ({
             <div className={styles.managerToolbar}>
               <button
                 type="button"
-                className={styles.start}
+                className={shared.start}
                 autoFocus
                 onClick={() => setView({ step: "add" })}
               >
@@ -198,7 +199,7 @@ export const RiderManager = ({
               </button>
               <button
                 type="button"
-                className={styles.extend}
+                className={shared.extend}
                 onClick={() => dialog.current?.close()}
               >
                 Close
@@ -229,9 +230,7 @@ export const RiderManager = ({
                 </ul>
               </section>
             )}
-            {active.length + skipped.length === 0 && (
-              <p className={styles.managerEmpty}>No riders yet.</p>
-            )}
+            {active.length + skipped.length === 0 && <p>No riders yet.</p>}
           </>
         )}
         {view.step === "add" && (
@@ -258,15 +257,15 @@ export const RiderManager = ({
               defaultValue={60}
               required
             />
-            <div className={styles.dialogActions}>
+            <div className={shared.dialogActions}>
               <button
                 type="button"
-                className={styles.extend}
+                className={shared.extend}
                 onClick={showList}
               >
                 Back
               </button>
-              <button type="submit" className={styles.start}>
+              <button type="submit" className={shared.start}>
                 Add rider
               </button>
             </div>
@@ -285,10 +284,10 @@ export const RiderManager = ({
             <p className={styles.deletePrompt}>
               Delete {view.rider.name} from the team?
             </p>
-            <div className={styles.dialogActions}>
+            <div className={shared.dialogActions}>
               <button
                 type="button"
-                className={styles.extend}
+                className={shared.extend}
                 autoFocus
                 onClick={showList}
               >

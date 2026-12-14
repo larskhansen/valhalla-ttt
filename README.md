@@ -1,40 +1,70 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# RiderPanel
 
-## Getting Started
+RiderPanel helps Zwift teams coordinate rider changes during a team time trial. Choose a team, set the rider order and pull times, and start the timer. The panel shows who is leading, who is up next, and how much time is left. The timer can play a short beep each second from 10 to 1 and a longer signal at the handoff. Race times are shown in Copenhagen time.
 
-First, run the development server:
+MariaDB stores teams, rider rotations, and timer state. Use **Create team** to add a team, **Team** to switch between teams, and **Manage riders** to edit the lineup.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Start the database
+
+Run the commands from `riderPanel/www`, the directory containing `package.json`. Initial setup requires Docker with Compose and OpenSSL. Both ways of running the app use the same MariaDB container.
+
+```sh
+if [ ! -f docker/.env ]; then
+  (umask 077; printf 'MARIADB_PASSWORD=%s\n' "$(openssl rand -hex 32)" > docker/.env)
+fi
+
+docker compose --env-file docker/.env -f docker/compose.yaml up -d --wait
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+MariaDB listens on the configured MariaDB host and port on the host by default. The database and user are both named the configured database and user. Compose stores the database in a persistent volume. See the [MariaDB guide](docker/mariadb/README.md) for how to update the schema on an existing volume.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Run the app in Docker
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Build the web image and run it on the same Docker network as the database. The Dockerfile runs ESLint and Jest before building the production app.
 
-## Learn More
+```sh
+docker build -f docker/Dockerfile -t rider-panel .
 
-To learn more about Next.js, take a look at the following resources:
+docker run --rm --name rider-panel-web \
+  --network rider-panel_default \
+  -p 127.0.0.1:3000:3000 \
+  --env-file docker/.env \
+  -e MARIADB_HOST=<database-host> \
+  -e MARIADB_PORT=<database-port> \
+MARIADB_PASSWORD=
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Open [http://localhost:3000](http://localhost:3000/). Press `Ctrl+C` to stop the web container.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Run the app from the terminal
 
-## Deploy on Vercel
+Use Node.js 24 and npm. With the database running in Docker, you can run Next.js on your machine with automatic reloading during development.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```sh
+npm ci
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+if [ ! -f .env.local ]; then
+  (umask 077; sed -n '/^MARIADB_PASSWORD=/p; /^MARIADB_PORT=/p' docker/.env > .env.local)
+fi
 
-## Local MariaDB
+npm run dev
+```
 
-See the [MariaDB setup](docker/mariadb/README.md) for the local database and team schema.
+If `.env.local` already exists, make sure its `MARIADB_PASSWORD` matches `docker/.env`. If you change the host port in the Docker configuration, set the same `MARIADB_PORT` in both files.
+
+Open [http://localhost:3000](http://localhost:3000/). To run a production build from the terminal, use `npm run build && npm start` instead of `npm run dev`.
+
+Stop the database with `docker compose --env-file docker/.env -f docker/compose.yaml down`. Team data stays in the database volume.
+
+## Import a previous rider rotation
+
+Open RiderPanel with the same browser profile, host, and port you used when you saved the rotation in the browser. The app automatically imports it as **Imported team** and keeps the browser copy.
+
+## Check your changes
+
+```sh
+npm run prettier && npm run lint
+npm test
+```
+
+The Jest tests can run without a database connection.

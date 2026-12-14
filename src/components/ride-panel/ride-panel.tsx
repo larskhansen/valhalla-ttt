@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { usePullSound } from "./pull-sound";
-import { RiderManager, RiderOrderButtons } from "./rider-manager";
+import {
+  RiderManager,
+  RiderOrderButtons,
+} from "@/components/rider-manager/rider-manager";
 import {
   advanceRide,
   changeDuration,
@@ -12,8 +15,9 @@ import {
   setLine,
   type Ride,
   type Rider,
-} from "./rotation";
-import styles from "./page.module.css";
+} from "@/lib/rotation";
+import shared from "../../styles/shared.module.css";
+import styles from "./ride-panel.module.css";
 
 const eventDate = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/Copenhagen",
@@ -56,7 +60,7 @@ const RiderRow = ({ rider, index, last, onMove, onToggle }: RiderRowProps) => {
         {index === 1 && <span className={styles.riderStatus}>Next</span>}
       </div>
       <div className={styles.duration}>{rider.seconds} s</div>
-      <div className={styles.rowActions}>
+      <div className={shared.rowActions}>
         {index !== undefined && (
           <RiderOrderButtons
             rider={rider}
@@ -346,7 +350,7 @@ export const RidePanel = ({
         <div className={styles.controls}>
           <button
             type="button"
-            className={styles.start}
+            className={shared.start}
             onClick={toggleTimer}
             disabled={!front}
           >
@@ -358,7 +362,7 @@ export const RidePanel = ({
           </button>
           <button
             type="button"
-            className={styles.extend}
+            className={shared.extend}
             onClick={extendPull}
             disabled={!front}
           >
@@ -374,7 +378,7 @@ export const RidePanel = ({
           </button>
           <button
             type="button"
-            className={styles.extend}
+            className={shared.extend}
             aria-label="Countdown sound"
             aria-pressed={sound === "on"}
             onClick={toggleSound}
@@ -447,7 +451,7 @@ export const RidePanel = ({
 
       <dialog
         ref={eventDialog}
-        className={styles.dialog}
+        className={shared.dialog}
         aria-labelledby="event-dialog-title"
       >
         <form onSubmit={saveEvent}>
@@ -465,19 +469,19 @@ export const RidePanel = ({
             }}
           />
           {error && (
-            <p className={styles.dialogError} role="alert">
+            <p className={shared.dialogError} role="alert">
               {error}
             </p>
           )}
-          <div className={styles.dialogActions}>
+          <div className={shared.dialogActions}>
             <button
               type="button"
-              className={styles.extend}
+              className={shared.extend}
               onClick={() => eventDialog.current?.close()}
             >
               Cancel
             </button>
-            <button type="submit" className={styles.start}>
+            <button type="submit" className={shared.start}>
               Save time
             </button>
           </div>

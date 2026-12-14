@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "prettier": "prettier --write src eslint.config.mjs next.config.ts package.json tsconfig.json"
+    "prettier": "prettier --write src eslint.config.mjs jest.config.mjs next.config.ts package.json tsconfig.json",
+    "test": "jest"
   },
   "dependencies": {
     "mariadb": "3.5.5",
@@ -18,6 +19,7 @@
   "devDependencies": {
     "@eslint/compat": "2.1.1",
     "@eslint/js": "10.0.1",
+    "@jest/globals": "30.5.2",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -26,6 +28,7 @@
     "eslint-config-prettier": "10.2.0",
     "eslint-plugin-css-modules": "2.12.0",
     "eslint-plugin-prettier": "5.5.7",
+    "jest": "30.5.2",
     "prettier": "3.10.3",
     "typescript": "^5"
   }

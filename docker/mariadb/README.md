@@ -1,6 +1,6 @@
-# MariaDB til RiderPanel
+# MariaDB for RiderPanel
 
-Kør fra `www`. Opret en lokal adgangskode første gang, og start databasen.
+Run the commands from `www`. Create a local password the first time, then start the database.
 
 ```sh
 if [ ! -f docker/.env ]; then
@@ -9,15 +9,15 @@ fi
 docker compose -f docker/compose.yaml up -d --wait
 ```
 
-| Forbindelse | Værdi |
-| --- | --- |
-| Vært og port | the configured MariaDB host and port |
-| Database og bruger | the configured database and user |
-| Adgangskode | `MARIADB_PASSWORD` i `docker/.env` |
+| Connection        | Value                               |
+| ----------------- | ----------------------------------- |
+| Host and port     | the configured MariaDB host and port                    |
+| Database and user | the configured database and user                       |
+| Password          | `MARIADB_PASSWORD` in `docker/.env` |
 
-Porten på værtsmaskinen kan ændres med `MARIADB_PORT` i samme fil. Fra en anden tjeneste i samme Compose-projekt bruges the configured MariaDB host and port.
+Set `MARIADB_PORT` in the same file to change the host port. Use the configured MariaDB host and port from another service in the same Compose project.
 
-Nummererede SQL-filer køres, når datavolumenet initialiseres. Hvis databasen allerede var oprettet med `001-teams.sql`, opdateres skemaet ved at køre:
+MariaDB runs the numbered SQL files when it initializes the database volume. If the database was already initialized with `001-teams.sql`, apply the schema update with this command.
 
 ```sh
 docker compose -f docker/compose.yaml exec -T mariadb sh -ec \
@@ -25,11 +25,11 @@ docker compose -f docker/compose.yaml exec -T mariadb sh -ec \
   < docker/mariadb/002-team-state.sql
 ```
 
-`docker compose -f docker/compose.yaml down` stopper databasen og bevarer datavolumenet. Databasen beholder sin oprindelige adgangskode, indtil den ændres i MariaDB.
+`docker compose -f docker/compose.yaml down` stops the database and preserves the volume. The database keeps its original password until you change it in MariaDB.
 
-## Webpanelet
+## Web app
 
-Next.js læser databaseforbindelsen fra serverens miljø. Til lokal udvikling kan du kopiere de relevante værdier fra Docker-konfigurationen, hvis du endnu ikke har en `.env.local`.
+Next.js reads the database connection settings from the server environment. For local development, copy the relevant values from the Docker configuration if you do not already have an `.env.local` file.
 
 ```sh
 if [ ! -f .env.local ]; then
@@ -38,6 +38,6 @@ fi
 npm run dev
 ```
 
-Hvis filen allerede findes, tilføjes `MARIADB_PASSWORD` og eventuelt `MARIADB_PORT` til den. Når webpanelet kører i Docker på samme netværk som databasen, bruges `MARIADB_HOST=<database-host>` og `MARIADB_PORT=<database-port>`.
+If the file already exists, set `MARIADB_PASSWORD` and, if you changed the host port, `MARIADB_PORT`. When the web app runs in Docker on the same network as the database, use `MARIADB_HOST=<database-host>` and `MARIADB_PORT=<database-port>`.
 
-Åbn panelet i den browserprofil og på den adresse og port, hvor rotationen blev gemt. Den importeres automatisk som **Imported team** med rytterorden, træktider, aktive ryttere, timer og næste løbstid. Browseren beholder en kopi og knytter genforsøg til samme hold. Herefter kan du oprette hold under **Create team** og vælge mellem dem i **Team**.
+Open the app with the same browser profile, host, and port you used to save the previous rotation. The app automatically imports it as **Imported team**, including the rider order, pull times, active riders, timer state, and next race time. The browser keeps a copy and ties retries to the same team. You can then create teams with **Create team** and switch between them under **Team**.
