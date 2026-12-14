@@ -5,15 +5,20 @@ import type { Team, TeamSummary } from "@/lib/team";
 import { RidePanel } from "./ride-panel";
 import type { Ride } from "./rotation";
 import {
-  importLegacyTeam, newRequestKey, readSelection, rememberSelection, teamRequest, TeamRequestError,
+  importLegacyTeam,
+  newRequestKey,
+  readSelection,
+  rememberSelection,
+  teamRequest,
+  TeamRequestError,
 } from "./team-client";
 import styles from "./page.module.css";
 
-function errorMessage(error: unknown, fallback: string) {
+const errorMessage = (error: unknown, fallback: string) => {
   return error instanceof TeamRequestError ? error.message : fallback;
-}
+};
 
-export default function Home() {
+const Home = () => {
   const [teams, setTeams] = useState<TeamSummary[] | null>(null);
   const [team, setTeam] = useState<Team | null>(null);
   const [busy, setBusy] = useState(true);
@@ -26,29 +31,46 @@ export default function Home() {
 
   useEffect(() => {
     let cancelled = false;
-    async function initialize() {
+    const initialize = async () => {
       try {
         const list = await teamRequest<TeamSummary[]>();
         let imported: Team | null = null;
         try {
           imported = await importLegacyTeam();
         } catch {
-          if (!cancelled) setImportFailed(true);
+          if (!cancelled) {
+            setImportFailed(true);
+          }
         }
 
-        if (imported && !list.some(({ id }) => id === imported.id)) list.push(imported);
-        const selected = imported ?? list.find(({ id }) => id === readSelection()) ?? list[0];
-        const initial = selected && (selected === imported ? imported : await teamRequest<Team>("/" + selected.id));
-        if (cancelled) return;
+        if (imported && !list.some(({ id }) => id === imported.id)) {
+          list.push(imported);
+        }
+        const selected =
+          imported ?? list.find(({ id }) => id === readSelection()) ?? list[0];
+        const initial =
+          selected &&
+          (selected === imported
+            ? imported
+            : await teamRequest<Team>("/" + selected.id));
+        if (cancelled) {
+          return;
+        }
         setTeams(list);
         setTeam(initial ?? null);
-        if (initial) rememberSelection(initial.id);
+        if (initial) {
+          rememberSelection(initial.id);
+        }
       } catch (failure) {
-        if (!cancelled) setError(errorMessage(failure, "Could not load teams. Try again."));
+        if (!cancelled) {
+          setError(errorMessage(failure, "Could not load teams. Try again."));
+        }
       } finally {
-        if (!cancelled) setBusy(false);
+        if (!cancelled) {
+          setBusy(false);
+        }
       }
-    }
+    };
 
     const start = window.setTimeout(() => void initialize(), 0);
     return () => {
@@ -57,15 +79,17 @@ export default function Home() {
     };
   }, [attempt]);
 
-  function reload() {
+  const reload = () => {
     setBusy(true);
     setError(null);
     setImportFailed(false);
     setAttempt((current) => current + 1);
-  }
+  };
 
-  async function run(work: () => Promise<void>, fallback: string) {
-    if (operation.current) return false;
+  const run = async (work: () => Promise<void>, fallback: string) => {
+    if (operation.current) {
+      return false;
+    }
     operation.current = true;
     setBusy(true);
     setError(null);
@@ -73,23 +97,25 @@ export default function Home() {
       await work();
       return true;
     } catch (failure) {
-      if (failure instanceof TeamRequestError && failure.team) setTeam(failure.team);
+      if (failure instanceof TeamRequestError && failure.team) {
+        setTeam(failure.team);
+      }
       setError(errorMessage(failure, fallback));
       return false;
     } finally {
       operation.current = false;
       setBusy(false);
     }
-  }
+  };
 
-  function selectTeam(id: number) {
+  const selectTeam = (id: number) => {
     return run(async () => {
       setTeam(await teamRequest<Team>("/" + id));
       rememberSelection(id);
     }, "Could not switch teams. Try again.");
-  }
+  };
 
-  async function createTeam(event: FormEvent<HTMLFormElement>) {
+  const createTeam = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = event.currentTarget;
     const input = form.elements.namedItem("name") as HTMLInputElement;
@@ -101,10 +127,15 @@ export default function Home() {
     }
 
     const created = await run(async () => {
-      if (creation.current?.name !== name) creation.current = { name, key: newRequestKey() };
+      if (creation.current?.name !== name) {
+        creation.current = { name, key: newRequestKey() };
+      }
       const { key } = creation.current;
       const saved = await teamRequest<Team>("", "POST", { name, key });
-      setTeams((list) => [...(list ?? []).filter(({ id }) => id !== saved.id), { id: saved.id, name: saved.name }]);
+      setTeams((list) => [
+        ...(list ?? []).filter(({ id }) => id !== saved.id),
+        { id: saved.id, name: saved.name },
+      ]);
       setTeam(saved);
       rememberSelection(saved.id);
     }, "Could not create the team. Try again.");
@@ -113,66 +144,150 @@ export default function Home() {
       form.reset();
       createDialog.current?.close();
     }
-  }
+  };
 
-  function saveRide(ride: Ride) {
-    if (!team) return Promise.resolve(false);
+  const saveRide = (ride: Ride) => {
+    if (!team) {
+      return Promise.resolve(false);
+    }
     return run(async () => {
-      setTeam(await teamRequest<Team>("/" + team.id, "PUT", { revision: team.revision, ride }));
+      setTeam(
+        await teamRequest<Team>("/" + team.id, "PUT", {
+          revision: team.revision,
+          ride,
+        }),
+      );
     }, "Could not save the rotation. Try again.");
-  }
+  };
 
-  const teamOptions = [...(teams ?? [])].sort((a, b) => a.name.localeCompare(b.name) || a.id - b.id);
+  const teamOptions = [...(teams ?? [])].sort(
+    (a, b) => a.name.localeCompare(b.name) || a.id - b.id,
+  );
 
   return (
     <main className={styles.dashboard}>
       <header className={styles.header}>
-        <span className={styles.mark} aria-hidden="true"><i /><i /><i /></span>
-        <h1>Zwift <span>TTT</span></h1>
+        <span className={styles.mark} aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        <h1>
+          Zwift <span>TTT</span>
+        </h1>
       </header>
 
       {teams && (
         <div className={styles.teamBar}>
           <div className={styles.teamPicker}>
             <label htmlFor="active-team">Team</label>
-            <select id="active-team" value={team?.id ?? ""} disabled={busy || !teams.length}
-              onChange={(event) => void selectTeam(Number(event.currentTarget.value))}>
+            <select
+              id="active-team"
+              value={team?.id ?? ""}
+              disabled={busy || !teams.length}
+              onChange={(event) =>
+                void selectTeam(Number(event.currentTarget.value))
+              }
+            >
               {!teams.length && <option value="">No teams yet</option>}
-              {teamOptions.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              {teamOptions.map(({ id, name }) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
             </select>
           </div>
-          <button type="button" className={styles.add} disabled={busy} onClick={() => {
-            setError(null);
-            createDialog.current?.showModal();
-          }}>Create team</button>
+          <button
+            type="button"
+            className={styles.add}
+            disabled={busy}
+            onClick={() => {
+              setError(null);
+              createDialog.current?.showModal();
+            }}
+          >
+            Create team
+          </button>
         </div>
       )}
 
-      {busy && !teams && <p className={styles.teamStatus} role="status">Loading teams…</p>}
-      {error && <p className={styles.teamStatus} role="alert">{error}</p>}
-      {importFailed && (
-        <p className={styles.teamStatus} role="alert">
-          The browser rotation is still saved here. <button type="button" className={styles.extend}
-            disabled={busy} onClick={reload}>Retry import</button>
+      {busy && !teams && (
+        <p className={styles.teamStatus} role="status">
+          Loading teams…
         </p>
       )}
-      {!teams && error && <button type="button" className={styles.add} onClick={reload}>Retry loading teams</button>}
-      {team && <RidePanel key={team.id} savedRide={team.ride} error={error} busy={busy} onSave={saveRide} />}
+      {error && (
+        <p className={styles.teamStatus} role="alert">
+          {error}
+        </p>
+      )}
+      {importFailed && (
+        <p className={styles.teamStatus} role="alert">
+          The browser rotation is still saved here.{" "}
+          <button
+            type="button"
+            className={styles.extend}
+            disabled={busy}
+            onClick={reload}
+          >
+            Retry import
+          </button>
+        </p>
+      )}
+      {!teams && error && (
+        <button type="button" className={styles.add} onClick={reload}>
+          Retry loading teams
+        </button>
+      )}
+      {team && (
+        <RidePanel
+          key={team.id}
+          savedRide={team.ride}
+          error={error}
+          busy={busy}
+          onSave={saveRide}
+        />
+      )}
 
-      <dialog ref={createDialog} className={styles.dialog} aria-labelledby="create-team-title">
+      <dialog
+        ref={createDialog}
+        className={styles.dialog}
+        aria-labelledby="create-team-title"
+      >
         <form onSubmit={createTeam}>
           <h2 id="create-team-title">Create team</h2>
           <label htmlFor="new-team-name">Team name</label>
-          <input id="new-team-name" name="name" maxLength={100} autoFocus required disabled={busy}
-            onChange={(event) => event.currentTarget.setCustomValidity("")} />
-          {error && <p className={styles.dialogError} role="alert">{error}</p>}
+          <input
+            id="new-team-name"
+            name="name"
+            maxLength={100}
+            autoFocus
+            required
+            disabled={busy}
+            onChange={(event) => event.currentTarget.setCustomValidity("")}
+          />
+          {error && (
+            <p className={styles.dialogError} role="alert">
+              {error}
+            </p>
+          )}
           <div className={styles.dialogActions}>
-            <button type="button" className={styles.extend} disabled={busy}
-              onClick={() => createDialog.current?.close()}>Cancel</button>
-            <button type="submit" className={styles.start} disabled={busy}>Create team</button>
+            <button
+              type="button"
+              className={styles.extend}
+              disabled={busy}
+              onClick={() => createDialog.current?.close()}
+            >
+              Cancel
+            </button>
+            <button type="submit" className={styles.start} disabled={busy}>
+              Create team
+            </button>
           </div>
         </form>
       </dialog>
     </main>
   );
-}
+};
+
+export default Home;

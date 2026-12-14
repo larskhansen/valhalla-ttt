@@ -7,17 +7,21 @@ const importKey = "rider-panel-legacy-import-key";
 const importedKey = "rider-panel-legacy-imported";
 
 export class TeamRequestError extends Error {
-  constructor(message: string, readonly team?: Team) {
-    super(message);
-  }
+  team?: Team;
 }
 
-export function newRequestKey() {
+export const newRequestKey = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-}
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
+    "",
+  );
+};
 
-export async function teamRequest<T>(path = "", method = "GET", data?: object): Promise<T> {
+export const teamRequest = async <T>(
+  path = "",
+  method = "GET",
+  data?: object,
+): Promise<T> => {
   const response = await fetch("/api/teams" + path, {
     method,
     cache: "no-store",
@@ -26,33 +30,39 @@ export async function teamRequest<T>(path = "", method = "GET", data?: object): 
     body: data ? JSON.stringify(data) : undefined,
   });
   const result = await response.json();
-  if (!response.ok) throw new TeamRequestError(result.error, result.team);
+  if (!response.ok) {
+    const error = new TeamRequestError(result.error);
+    error.team = result.team;
+    throw error;
+  }
   return result;
-}
+};
 
-export function readSelection() {
+export const readSelection = () => {
   try {
     return Number(localStorage.getItem(selectedTeamKey));
   } catch {
     return 0;
   }
-}
+};
 
-export function rememberSelection(id: number) {
+export const rememberSelection = (id: number) => {
   try {
     localStorage.setItem(selectedTeamKey, String(id));
   } catch {
     // The selected team is still available for the current page.
   }
-}
+};
 
-export async function importLegacyTeam(): Promise<Team | null> {
+export const importLegacyTeam = async (): Promise<Team | null> => {
   const importRotation = async () => {
     let source: string | null;
     let key: string;
     try {
       source = localStorage.getItem(legacyRideKey);
-      if (!source || localStorage.getItem(importedKey)) return null;
+      if (!source || localStorage.getItem(importedKey)) {
+        return null;
+      }
       key = localStorage.getItem(importKey) ?? newRequestKey();
       localStorage.setItem(importKey, key);
     } catch {
@@ -60,9 +70,18 @@ export async function importLegacyTeam(): Promise<Team | null> {
     }
 
     const saved: Ride | null = JSON.parse(source);
-    if (!saved) throw new Error("Missing browser rotation");
-    const ride = { ...saved, eventAt: saved.eventAt ?? nextThursday(Date.now()) };
-    const team = await teamRequest<Team>("", "POST", { name: "Imported team", key, ride });
+    if (!saved) {
+      throw new Error("Missing browser rotation");
+    }
+    const ride = {
+      ...saved,
+      eventAt: saved.eventAt ?? nextThursday(Date.now()),
+    };
+    const team = await teamRequest<Team>("", "POST", {
+      name: "Imported team",
+      key,
+      ride,
+    });
     localStorage.setItem(importedKey, String(team.id));
     return team;
   };
@@ -70,4 +89,4 @@ export async function importLegacyTeam(): Promise<Team | null> {
   return navigator.locks
     ? navigator.locks.request(importKey, importRotation)
     : importRotation();
-}
+};

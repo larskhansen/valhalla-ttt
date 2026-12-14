@@ -10,7 +10,12 @@ export type Team = TeamSummary & {
   ride: Ride;
 };
 
-export function newTeamRide(now: number): Ride {
-  return { riders: [], deadline: null, remaining: 0, total: 0, eventAt: nextThursday(now) };
-}
-
+export const newTeamRide = (now: number): Ride => {
+  return {
+    riders: [],
+    deadline: null,
+    remaining: 0,
+    total: 0,
+    eventAt: nextThursday(now),
+  };
+};

@@ -27,11 +27,14 @@ const eventTime = new Intl.DateTimeFormat("en-GB", {
   minute: "2-digit",
 });
 
-function timeParts(milliseconds: number) {
+const timeParts = (milliseconds: number) => {
   const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
-  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
-    .map((value) => String(value).padStart(2, "0"));
-}
+  return [
+    Math.floor(seconds / 3600),
+    Math.floor(seconds / 60) % 60,
+    seconds % 60,
+  ].map((value) => String(value).padStart(2, "0"));
+};
 
 type RiderRowProps = {
   rider: Rider;
@@ -41,10 +44,12 @@ type RiderRowProps = {
   onToggle: (id: string) => void;
 };
 
-function RiderRow({ rider, index, last, onMove, onToggle }: RiderRowProps) {
+const RiderRow = ({ rider, index, last, onMove, onToggle }: RiderRowProps) => {
   return (
     <li className={index === 0 ? styles.currentRider : undefined}>
-      <span className={styles.position}>{index === undefined ? "–" : index + 1}</span>
+      <span className={styles.position}>
+        {index === undefined ? "–" : index + 1}
+      </span>
       <div className={styles.riderTitle}>
         <span className={styles.riderName}>{rider.name}</span>
         {index === 0 && <span className={styles.riderStatus}>Leader</span>}
@@ -53,16 +58,30 @@ function RiderRow({ rider, index, last, onMove, onToggle }: RiderRowProps) {
       <div className={styles.duration}>{rider.seconds} s</div>
       <div className={styles.rowActions}>
         {index !== undefined && (
-          <RiderOrderButtons rider={rider} first={index === 0} last={last} onMove={onMove} />
+          <RiderOrderButtons
+            rider={rider}
+            first={index === 0}
+            last={last}
+            onMove={onMove}
+          />
         )}
-        <button type="button" className={styles.skip} data-active={rider.active} onClick={() => onToggle(rider.id)}
-          aria-label={rider.active ? `Sit ${rider.name} out` : `Rejoin rotation with ${rider.name}`}>
+        <button
+          type="button"
+          className={styles.skip}
+          data-active={rider.active}
+          onClick={() => onToggle(rider.id)}
+          aria-label={
+            rider.active
+              ? `Sit ${rider.name} out`
+              : `Rejoin rotation with ${rider.name}`
+          }
+        >
           {rider.active ? "Sit out" : "Rejoin"}
         </button>
       </div>
     </li>
   );
-}
+};
 
 type RidePanelProps = {
   savedRide: Ride;
@@ -71,7 +90,12 @@ type RidePanelProps = {
   onSave: (ride: Ride) => Promise<boolean>;
 };
 
-export function RidePanel({ savedRide, busy, error, onSave }: RidePanelProps) {
+export const RidePanel = ({
+  savedRide,
+  busy,
+  error,
+  onSave,
+}: RidePanelProps) => {
   const [now, setNow] = useState<number | null>(null);
   const [eventDraft, setEventDraft] = useState("");
   const eventDialog = useRef<HTMLDialogElement>(null);
@@ -98,32 +122,45 @@ export function RidePanel({ savedRide, busy, error, onSave }: RidePanelProps) {
   const pullSeconds = Math.ceil(timeLeft / 1000);
   const minutes = String(Math.floor(pullSeconds / 60)).padStart(2, "0");
   const seconds = String(pullSeconds % 60).padStart(2, "0");
-  const eventStarted = now !== null && ride.eventAt !== null && now >= ride.eventAt;
-  const countdown = ride.eventAt !== null && now !== null
-    ? timeParts(ride.eventAt - now) : ["--", "--", "--"];
+  const eventStarted =
+    now !== null && ride.eventAt !== null && now >= ride.eventAt;
+  const countdown =
+    ride.eventAt !== null && now !== null
+      ? timeParts(ride.eventAt - now)
+      : ["--", "--", "--"];
 
-  function updateRide(change: (current: Ride, time: number) => Ride) {
+  const updateRide = (change: (current: Ride, time: number) => Ride) => {
     const time = Date.now();
     setNow(time);
     const current = advanceRide(savedRide, time);
     const updated = change(current, time);
     return updated === current ? Promise.resolve(true) : onSave(updated);
-  }
+  };
 
-  function toggleTimer() {
-    if (!running && sound !== "muted") void enableSound();
+  const toggleTimer = () => {
+    if (!running && sound !== "muted") {
+      void enableSound();
+    }
     updateRide((current, time) => {
-      if (!current.riders.some((rider) => rider.active)) return current;
+      if (!current.riders.some((rider) => rider.active)) {
+        return current;
+      }
       if (current.deadline === null) {
         return { ...current, deadline: time + current.remaining };
       }
-      return { ...current, deadline: null, remaining: remainingTime(current, time) };
+      return {
+        ...current,
+        deadline: null,
+        remaining: remainingTime(current, time),
+      };
     });
-  }
+  };
 
-  function extendPull() {
+  const extendPull = () => {
     updateRide((current, time) => {
-      if (!current.riders.some((rider) => rider.active)) return current;
+      if (!current.riders.some((rider) => rider.active)) {
+        return current;
+      }
       return {
         ...current,
         total: current.total + 10_000,
@@ -131,128 +168,222 @@ export function RidePanel({ savedRide, busy, error, onSave }: RidePanelProps) {
         deadline: current.deadline === null ? null : current.deadline + 10_000,
       };
     });
-  }
+  };
 
-  function moveRider(id: string, direction: -1 | 1) {
+  const moveRider = (id: string, direction: -1 | 1) => {
     updateRide((current, time) => {
       const line = current.riders.filter((rider) => rider.active);
       const index = line.findIndex((rider) => rider.id === id);
       const destination = index + direction;
-      if (index < 0 || !line[destination]) return current;
+      if (index < 0 || !line[destination]) {
+        return current;
+      }
 
       [line[index], line[destination]] = [line[destination], line[index]];
-      return setLine(current, [...line, ...current.riders.filter((rider) => !rider.active)], time);
+      return setLine(
+        current,
+        [...line, ...current.riders.filter((rider) => !rider.active)],
+        time,
+      );
     });
-  }
+  };
 
-  function toggleRider(id: string) {
+  const toggleRider = (id: string) => {
     updateRide((current, time) => {
       const rider = current.riders.find((entry) => entry.id === id);
-      if (!rider) return current;
+      if (!rider) {
+        return current;
+      }
 
       const others = current.riders.filter((entry) => entry.id !== id);
-      return setLine(current, [...others, { ...rider, active: !rider.active }], time);
+      return setLine(
+        current,
+        [...others, { ...rider, active: !rider.active }],
+        time,
+      );
     });
-  }
+  };
 
-  async function saveEvent(event: FormEvent<HTMLFormElement>) {
+  const saveEvent = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const eventAt = parseEventInput(eventDraft);
     if (eventAt === null) {
-      const input = event.currentTarget.elements.namedItem("event") as HTMLInputElement;
-      input.setCustomValidity("Choose a valid date and time in Copenhagen time.");
+      const input = event.currentTarget.elements.namedItem(
+        "event",
+      ) as HTMLInputElement;
+      input.setCustomValidity(
+        "Choose a valid date and time in Copenhagen time.",
+      );
       input.reportValidity();
       return;
     }
-    if (await updateRide((current) => ({ ...current, eventAt }))) eventDialog.current?.close();
-  }
+    if (await updateRide((current) => ({ ...current, eventAt }))) {
+      eventDialog.current?.close();
+    }
+  };
 
-  function addRider(name: string, seconds: number) {
+  const addRider = (name: string, seconds: number) => {
     const rider = {
       id: globalThis.crypto?.randomUUID?.() ?? String(Date.now()),
       name,
       seconds,
       active: true,
     };
-    return updateRide((current, time) => setLine(current, [...current.riders, rider], time));
-  }
+    return updateRide((current, time) =>
+      setLine(current, [...current.riders, rider], time),
+    );
+  };
 
-  function deleteRider(id: string) {
-    return updateRide((current, time) => setLine(
-      current,
-      current.riders.filter((rider) => rider.id !== id),
-      time,
-    ));
-  }
+  const deleteRider = (id: string) => {
+    return updateRide((current, time) =>
+      setLine(
+        current,
+        current.riders.filter((rider) => rider.id !== id),
+        time,
+      ),
+    );
+  };
 
-  function renameRider(id: string, name: string) {
+  const renameRider = (id: string, name: string) => {
     return updateRide((current) => ({
       ...current,
-      riders: current.riders.map((rider) => rider.id === id ? { ...rider, name } : rider),
+      riders: current.riders.map((rider) =>
+        rider.id === id ? { ...rider, name } : rider,
+      ),
     }));
-  }
+  };
 
-  function setDuration(id: string, seconds: number) {
-    return updateRide((current, time) => changeDuration(current, id, seconds, time));
-  }
+  const setDuration = (id: string, seconds: number) => {
+    return updateRide((current, time) =>
+      changeDuration(current, id, seconds, time),
+    );
+  };
 
   return (
-    <fieldset className={styles.ridePanel} disabled={busy} aria-label="Team rotation">
+    <fieldset
+      className={styles.ridePanel}
+      disabled={busy}
+      aria-label="Team rotation"
+    >
       <section className={styles.event} aria-labelledby="event-title">
         <div className={styles.eventHeader}>
           <div>
-            <h2 id="event-title"><span aria-hidden="true" /> Next event</h2>
-            <p>{ride.eventAt === null ? "Thursday · 19:00 Copenhagen time" :
-              `${eventDate.format(ride.eventAt)} · ${eventTime.format(ride.eventAt)} Copenhagen time`}</p>
+            <h2 id="event-title">
+              <span aria-hidden="true" /> Next event
+            </h2>
+            <p>
+              {ride.eventAt === null
+                ? "Thursday · 19:00 Copenhagen time"
+                : `${eventDate.format(ride.eventAt)} · ${eventTime.format(ride.eventAt)} Copenhagen time`}
+            </p>
           </div>
-          <button type="button" className={styles.eventEdit} onClick={() => {
-            setEventDraft(eventInput(ride.eventAt ?? nextThursday(Date.now())));
-            eventDialog.current?.showModal();
-          }}>Edit time</button>
+          <button
+            type="button"
+            className={styles.eventEdit}
+            onClick={() => {
+              setEventDraft(
+                eventInput(ride.eventAt ?? nextThursday(Date.now())),
+              );
+              eventDialog.current?.showModal();
+            }}
+          >
+            Edit time
+          </button>
         </div>
-        <div className={styles.countdown} role="timer" aria-label="Time until the event starts">
+        <div
+          className={styles.countdown}
+          role="timer"
+          aria-label="Time until the event starts"
+        >
           {countdown.map((part, index) => (
             <div className={styles.timeGroup} key={index}>
               <span className={styles.eventDigits}>{part}</span>
-              <span className={styles.unit}>{["Hours", "Minutes", "Seconds"][index]}</span>
+              <span className={styles.unit}>
+                {["Hours", "Minutes", "Seconds"][index]}
+              </span>
             </div>
           ))}
         </div>
-        {eventStarted && <p className={styles.eventStarted}>Event start time reached</p>}
+        {eventStarted && (
+          <p className={styles.eventStarted}>Event start time reached</p>
+        )}
       </section>
 
       <section className={styles.pull} aria-label="Pull timer">
         <div className={styles.pullStats}>
           <div>
-            <h2 className={styles.pullLabel}><span aria-hidden="true" /> Leader</h2>
-            <p className={styles.front} aria-live="polite">{front?.name ?? "—"}</p>
+            <h2 className={styles.pullLabel}>
+              <span aria-hidden="true" /> Leader
+            </h2>
+            <p className={styles.front} aria-live="polite">
+              {front?.name ?? "—"}
+            </p>
           </div>
           <div className={styles.pullCenter}>
             <p className={styles.pullLabel}>Time left</p>
-            <p className={styles.pullTime} role="timer" aria-label="Time left on the current pull">
+            <p
+              className={styles.pullTime}
+              role="timer"
+              aria-label="Time left on the current pull"
+            >
               {front ? `${minutes}:${seconds}` : "—"}
             </p>
           </div>
           <div className={styles.pullNext}>
             <p className={styles.pullLabel}>Next</p>
-            <p className={styles.next} aria-live="polite">{next?.name ?? "—"}</p>
+            <p className={styles.next} aria-live="polite">
+              {next?.name ?? "—"}
+            </p>
           </div>
         </div>
         <div className={styles.progress} aria-hidden="true">
-          <div style={{ width: `${ride.total ? timeLeft / ride.total * 100 : 0}%` }} />
+          <div
+            style={{
+              width: `${ride.total ? (timeLeft / ride.total) * 100 : 0}%`,
+            }}
+          />
         </div>
         <div className={styles.controls}>
-          <button type="button" className={styles.start} onClick={toggleTimer} disabled={!front}>
-            <span className={running ? styles.pauseIcon : styles.playIcon} aria-hidden="true" />
+          <button
+            type="button"
+            className={styles.start}
+            onClick={toggleTimer}
+            disabled={!front}
+          >
+            <span
+              className={running ? styles.pauseIcon : styles.playIcon}
+              aria-hidden="true"
+            />
             {running ? "Pause timer" : "Start timer"}
           </button>
-          <button type="button" className={styles.extend} onClick={extendPull} disabled={!front}>+10 sec</button>
-          <button type="button" className={styles.cut} onClick={() => updateRide(cutPull)} disabled={!next}>
+          <button
+            type="button"
+            className={styles.extend}
+            onClick={extendPull}
+            disabled={!front}
+          >
+            +10 sec
+          </button>
+          <button
+            type="button"
+            className={styles.cut}
+            onClick={() => updateRide(cutPull)}
+            disabled={!next}
+          >
             Next rider <span aria-hidden="true">→</span>
           </button>
-          <button type="button" className={styles.extend} aria-label="Countdown sound"
-            aria-pressed={sound === "on"} onClick={toggleSound}>
-            {sound === "on" ? "Sound on" : sound === "unavailable" ? "Sound unavailable" : "Sound off"}
+          <button
+            type="button"
+            className={styles.extend}
+            aria-label="Countdown sound"
+            aria-pressed={sound === "on"}
+            onClick={toggleSound}
+          >
+            {sound === "on"
+              ? "Sound on"
+              : sound === "unavailable"
+                ? "Sound unavailable"
+                : "Sound off"}
           </button>
         </div>
       </section>
@@ -261,48 +392,97 @@ export function RidePanel({ savedRide, busy, error, onSave }: RidePanelProps) {
         <header className={styles.rosterHeader}>
           <div>
             <h2 id="roster-title">Rider rotation</h2>
-            <p>{active.length} {active.length === 1 ? "rider" : "riders"} in rotation</p>
+            <p>
+              {active.length} {active.length === 1 ? "rider" : "riders"} in
+              rotation
+            </p>
           </div>
-          <RiderManager active={active} skipped={skipped} onAdd={addRider} onDelete={deleteRider}
-            onMove={moveRider} onRename={renameRider} onDuration={setDuration} error={error} />
+          <RiderManager
+            active={active}
+            skipped={skipped}
+            onAdd={addRider}
+            onDelete={deleteRider}
+            onMove={moveRider}
+            onRename={renameRider}
+            onDuration={setDuration}
+            error={error}
+          />
         </header>
-        {active.length > 0 && <div className={styles.lineHeading} aria-hidden="true"><span>Pull time</span></div>}
+        {active.length > 0 && (
+          <div className={styles.lineHeading} aria-hidden="true">
+            <span>Pull time</span>
+          </div>
+        )}
         <ol className={styles.line} aria-label="Active rider order">
           {active.map((rider, index) => (
-            <RiderRow key={rider.id} rider={rider} index={index} last={index === active.length - 1}
-              onMove={moveRider} onToggle={toggleRider} />
+            <RiderRow
+              key={rider.id}
+              rider={rider}
+              index={index}
+              last={index === active.length - 1}
+              onMove={moveRider}
+              onToggle={toggleRider}
+            />
           ))}
         </ol>
-        {active.length === 0 && <p className={styles.empty}>No active riders.</p>}
+        {active.length === 0 && (
+          <p className={styles.empty}>No active riders.</p>
+        )}
         {skipped.length > 0 && (
           <div className={styles.skipped}>
             <h3>Sitting out</h3>
             <ul className={styles.line}>
               {skipped.map((rider) => (
-                <RiderRow key={rider.id} rider={rider}
-                  onMove={moveRider} onToggle={toggleRider} />
+                <RiderRow
+                  key={rider.id}
+                  rider={rider}
+                  onMove={moveRider}
+                  onToggle={toggleRider}
+                />
               ))}
             </ul>
           </div>
         )}
       </section>
 
-      <dialog ref={eventDialog} className={styles.dialog} aria-labelledby="event-dialog-title">
+      <dialog
+        ref={eventDialog}
+        className={styles.dialog}
+        aria-labelledby="event-dialog-title"
+      >
         <form onSubmit={saveEvent}>
           <h2 id="event-dialog-title">Edit event time</h2>
           <label htmlFor="event">Date and time in Copenhagen time</label>
-          <input id="event" name="event" type="datetime-local" value={eventDraft} required
+          <input
+            id="event"
+            name="event"
+            type="datetime-local"
+            value={eventDraft}
+            required
             onChange={(event) => {
               event.currentTarget.setCustomValidity("");
               setEventDraft(event.currentTarget.value);
-            }} />
-          {error && <p className={styles.dialogError} role="alert">{error}</p>}
+            }}
+          />
+          {error && (
+            <p className={styles.dialogError} role="alert">
+              {error}
+            </p>
+          )}
           <div className={styles.dialogActions}>
-            <button type="button" className={styles.extend} onClick={() => eventDialog.current?.close()}>Cancel</button>
-            <button type="submit" className={styles.start}>Save time</button>
+            <button
+              type="button"
+              className={styles.extend}
+              onClick={() => eventDialog.current?.close()}
+            >
+              Cancel
+            </button>
+            <button type="submit" className={styles.start}>
+              Save time
+            </button>
           </div>
         </form>
       </dialog>
     </fieldset>
   );
-}
+};
