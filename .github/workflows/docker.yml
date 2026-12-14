@@ -15,7 +15,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6.0.3
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -32,11 +32,12 @@ jobs:
       - name: Set image name
         id: vars
         run: |
-          if [ "${GITHUB_REF_NAME}" = "main" ]; then
-            echo "IMAGE=RiderPanel" >> $GITHUB_OUTPUT
+          if [ "$GITHUB_REF_NAME" = "main" ]; then
+            image=RiderPanel
           else
-            echo "IMAGE=dev-RiderPanel" >> $GITHUB_OUTPUT
+            image=dev-RiderPanel
           fi
+          echo "IMAGE=${image,,}" >> "$GITHUB_OUTPUT"
 
       - name: Build and push
         uses: docker/build-push-action@v6
