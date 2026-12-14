@@ -3,7 +3,7 @@ name: Build and Push RiderPanel image
 on:
   push:
     branches:
-      - master
+      - main
       - develop
 
 jobs:
@@ -32,7 +32,7 @@ jobs:
       - name: Set image name
         id: vars
         run: |
-          if [ "${GITHUB_REF_NAME}" = "master" ]; then
+          if [ "${GITHUB_REF_NAME}" = "main" ]; then
             echo "IMAGE=RiderPanel" >> $GITHUB_OUTPUT
           else
             echo "IMAGE=dev-RiderPanel" >> $GITHUB_OUTPUT
