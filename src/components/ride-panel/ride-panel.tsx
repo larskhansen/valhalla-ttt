@@ -454,7 +454,7 @@ export const RidePanel = ({
         className={shared.dialog}
         aria-labelledby="event-dialog-title"
       >
-        <form onSubmit={saveEvent}>
+        <form noValidate onSubmit={saveEvent}>
           <h2 id="event-dialog-title">Edit event time</h2>
           <label htmlFor="event">Date and time in Copenhagen time</label>
           <input

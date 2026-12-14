@@ -255,7 +255,7 @@ const Home = () => {
         className={shared.dialog}
         aria-labelledby="create-team-title"
       >
-        <form onSubmit={createTeam}>
+        <form noValidate onSubmit={createTeam}>
           <h2 id="create-team-title">Create team</h2>
           <label htmlFor="new-team-name">Team name</label>
           <input

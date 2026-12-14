@@ -4,57 +4,42 @@ RiderPanel helps Zwift teams coordinate rider changes during a team time trial. 
 
 MariaDB stores teams, rider rotations, and timer state. Use **Create team** to add a team, **Team** to switch between teams, and **Manage riders** to edit the lineup.
 
-## Start the database
-
-Run the commands from `riderPanel/www`, the directory containing `package.json`. Initial setup requires Docker with Compose and OpenSSL. Both ways of running the app use the same MariaDB container.
-
-```sh
-if [ ! -f docker/.env ]; then
-  (umask 077; printf 'MARIADB_PASSWORD=%s\n' "$(openssl rand -hex 32)" > docker/.env)
-fi
-
-docker compose --env-file docker/.env -f docker/compose.yaml up -d --wait
-```
-
-MariaDB listens on the configured MariaDB host and port on the host by default. The database and user are both named the configured database and user. Compose stores the database in a persistent volume. See the [MariaDB guide](docker/mariadb/README.md) for how to update the schema on an existing volume.
-
 ## Run the app in Docker
 
-Build the web image and run it on the same Docker network as the database. The Dockerfile runs ESLint and Jest before building the production app.
+From the directory containing `package.json`, start the entire stack with Docker Compose.
 
 ```sh
-docker build -f docker/Dockerfile -t rider-panel .
-
-docker run --rm --name rider-panel-web \
-  --network rider-panel_default \
-  -p 127.0.0.1:3000:3000 \
-  --env-file docker/.env \
-  -e MARIADB_HOST=<database-host> \
-  -e MARIADB_PORT=<database-port> \
-MARIADB_PASSWORD=
+docker compose up
 ```
 
-Open [http://localhost:3000](http://localhost:3000/). Press `Ctrl+C` to stop the web container.
+Open [http://localhost:3000](http://localhost:3000/). Compose builds the web image with ESLint and Jest, then starts the web app once MariaDB is healthy. MariaDB stores team data in a persistent volume.
+
+Use `docker compose up -d` to run in the background or `docker compose up --build` to rebuild after changing the source. Stop the stack with `docker compose down`.
+
+The default database credentials are for local development. Both published ports bind to localhost. If you already configured a password in `docker/.env`, Compose uses it for both services. See the [MariaDB guide](docker/mariadb/README.md) for credentials and schema updates.
 
 ## Run the app from the terminal
 
-Use Node.js 24 and npm. With the database running in Docker, you can run Next.js on your machine with automatic reloading during development.
+Use Node.js 24 and npm. Start only the database with Compose.
 
 ```sh
+docker compose up -d --wait mariadb
 npm ci
+```
 
-if [ ! -f .env.local ]; then
-  (umask 077; sed -n '/^MARIADB_PASSWORD=/p; /^MARIADB_PORT=/p' docker/.env > .env.local)
-fi
+Set `MARIADB_PASSWORD` in `.env.local` to the password used by Compose. If you use the default Compose configuration, add this line.
 
+```dotenv
+MARIADB_PASSWORD=
+```
+
+Next.js connects to the configured MariaDB host and port by default. If you changed the published database port, set the same `MARIADB_PORT` in `.env.local`.
+
+```sh
 npm run dev
 ```
 
-If `.env.local` already exists, make sure its `MARIADB_PASSWORD` matches `docker/.env`. If you change the host port in the Docker configuration, set the same `MARIADB_PORT` in both files.
-
-Open [http://localhost:3000](http://localhost:3000/). To run a production build from the terminal, use `npm run build && npm start` instead of `npm run dev`.
-
-Stop the database with `docker compose --env-file docker/.env -f docker/compose.yaml down`. Team data stays in the database volume.
+Open [http://localhost:3000](http://localhost:3000/). To run a production build directly from the terminal, use `npm run build && npm start`. Stop any Compose web container before starting the terminal server on the same port.
 
 ## Import a previous rider rotation
 

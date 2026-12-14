@@ -95,6 +95,13 @@ export const RiderManager = ({
     const durationField = form.elements.namedItem(
       "duration",
     ) as HTMLInputElement;
+    if (!durationField.validity.valid) {
+      durationField.setCustomValidity(
+        "Enter a whole number from 1 to 599 seconds.",
+      );
+      durationField.reportValidity();
+      return;
+    }
     if (await onAdd(name, durationField.valueAsNumber)) {
       showList();
     }
@@ -234,7 +241,7 @@ export const RiderManager = ({
           </>
         )}
         {view.step === "add" && (
-          <form onSubmit={addRider}>
+          <form noValidate onSubmit={addRider}>
             <h2 id="rider-manager-title">Add rider</h2>
             <label htmlFor="manager-rider-name">Rider name</label>
             <input
@@ -256,6 +263,7 @@ export const RiderManager = ({
               step={1}
               defaultValue={60}
               required
+              onChange={(event) => event.currentTarget.setCustomValidity("")}
             />
             <div className={shared.dialogActions}>
               <button
