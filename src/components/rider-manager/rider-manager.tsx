@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { maxRiders } from "@/lib/rider-colors";
 import type { Rider } from "@/lib/rotation";
 import shared from "../../styles/shared.module.css";
 import styles from "./rider-manager.module.css";
@@ -77,12 +78,17 @@ export const RiderManager = ({
   const dialog = useRef<HTMLDialogElement>(null);
   const [view, setView] = useState<ManagerView>({ step: "list" });
 
+  const isFull = active.length + skipped.length >= maxRiders;
+
   const showList = () => {
     setView({ step: "list" });
   };
 
   const addRider = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isFull) {
+      return;
+    }
     const form = event.currentTarget;
     const nameField = form.elements.namedItem("name") as HTMLInputElement;
     const name = nameField.value.trim();
@@ -200,6 +206,7 @@ export const RiderManager = ({
                 type="button"
                 className={shared.start}
                 autoFocus
+                disabled={isFull}
                 onClick={() => setView({ step: "add" })}
               >
                 <span aria-hidden="true">+</span> Add rider
@@ -212,6 +219,7 @@ export const RiderManager = ({
                 Close
               </button>
             </div>
+            {isFull && <p>A team can have at most eight riders.</p>}
             {active.length + skipped.length > 0 && (
               <div className={styles.managerHeading} aria-hidden="true">
                 <span>Rider</span>
@@ -273,7 +281,7 @@ export const RiderManager = ({
               >
                 Back
               </button>
-              <button type="submit" className={shared.start}>
+              <button type="submit" className={shared.start} disabled={isFull}>
                 Add rider
               </button>
             </div>

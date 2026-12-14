@@ -133,3 +133,20 @@ describe("saving a team", () => {
     await expect(response.json()).resolves.toMatchObject({ team });
   });
 });
+
+test("rejects creating a team from a rotation with nine riders", async () => {
+  const riders = Array.from({ length: 9 }, (_, index) => ({
+    ...team.ride.riders[0],
+    id: String(index),
+  }));
+  const response = await POST(
+    request("POST", "", {
+      name: team.name,
+      key,
+      ride: { ...team.ride, riders },
+    }),
+  );
+
+  expect(response.status).toBe(400);
+  expect(createTeam).not.toHaveBeenCalled();
+});

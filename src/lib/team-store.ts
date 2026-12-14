@@ -3,6 +3,7 @@ import mariadb, {
   type PoolConnection,
   type UpsertResult,
 } from "mariadb";
+import { assignRiderColors, isRiderColor, maxRiders } from "./rider-colors";
 import type { Ride } from "./rotation";
 import type { Team, TeamSummary } from "./team";
 
@@ -62,7 +63,7 @@ const insertRiders = async (
     return;
   }
   await connection.batch(
-    "INSERT INTO team_riders (team_id, rider_key, rotation_position, name, pull_seconds, active) VALUES (?, ?, ?, ?, ?, ?)",
+    "INSERT INTO team_riders (team_id, rider_key, rotation_position, name, pull_seconds, active, rider_color) VALUES (?, ?, ?, ?, ?, ?, ?)",
     ride.riders.map((rider, index) => [
       id,
       rider.id,
@@ -70,6 +71,7 @@ const insertRiders = async (
       rider.name,
       rider.seconds,
       rider.active,
+      rider.color ?? null,
     ]),
   );
 };
@@ -88,6 +90,7 @@ type TeamRow = TeamSummary & {
   total_ms: number;
   rider_id: string | null;
   rider_name: string;
+  rider_color: string | null;
   pull_seconds: number;
   active: number;
 };
@@ -95,7 +98,7 @@ type TeamRow = TeamSummary & {
 export const getTeam = async (id: number): Promise<Team | null> => {
   const rows = await db().query<TeamRow[]>(
     `SELECT t.id, t.name, t.revision, t.next_event_at_utc, t.deadline_ms, t.remaining_ms, t.total_ms,
-            COALESCE(r.rider_key, CAST(r.id AS CHAR)) AS rider_id, r.name AS rider_name, r.pull_seconds, r.active
+            COALESCE(r.rider_key, CAST(r.id AS CHAR)) AS rider_id, r.name AS rider_name, r.pull_seconds, r.active, r.rider_color
      FROM teams t LEFT JOIN team_riders r ON r.team_id = t.id
      WHERE t.id = ? ORDER BY r.rotation_position`,
     [id],
@@ -113,6 +116,9 @@ export const getTeam = async (id: number): Promise<Team | null> => {
             name: row.rider_name,
             seconds: row.pull_seconds,
             active: Boolean(row.active),
+            ...(isRiderColor(row.rider_color)
+              ? { color: row.rider_color }
+              : {}),
           },
         ],
   );
@@ -125,7 +131,7 @@ export const getTeam = async (id: number): Promise<Team | null> => {
     name: first.name,
     revision: first.revision,
     ride: {
-      riders,
+      riders: assignRiderColors(riders),
       eventAt:
         first.next_event_at_utc === null
           ? null
@@ -140,8 +146,9 @@ export const getTeam = async (id: number): Promise<Team | null> => {
 export const createTeam = async (
   name: string,
   key: string,
-  ride: Ride,
+  draft: Ride,
 ): Promise<Team> => {
+  const ride = { ...draft, riders: assignRiderColors(draft.riders) };
   try {
     return await transaction(async (connection) => {
       const result = await connection.query<UpsertResult>(
@@ -172,9 +179,29 @@ export const createTeam = async (
 export const saveTeam = async (
   id: number,
   revision: number,
-  ride: Ride,
-): Promise<Team | null> => {
+  draft: Ride,
+): Promise<Team | "rider-limit" | null> => {
+  const ride = { ...draft, riders: assignRiderColors(draft.riders) };
   return transaction(async (connection) => {
+    if (ride.riders.length > maxRiders) {
+      // Preserve older oversized teams while preventing new riders from joining them.
+      const [team] = await connection.query<{ id: number }[]>(
+        "SELECT id FROM teams WHERE id = ? AND revision = ? FOR UPDATE",
+        [id, revision],
+      );
+      if (!team) {
+        return null;
+      }
+      const existing = await connection.query<{ rider_id: string }[]>(
+        "SELECT COALESCE(rider_key, CAST(id AS CHAR)) AS rider_id FROM team_riders WHERE team_id = ?",
+        [id],
+      );
+      const ids = new Set(existing.map(({ rider_id }) => rider_id));
+      if (ride.riders.some((rider) => !ids.has(rider.id))) {
+        return "rider-limit";
+      }
+    }
+
     const result = await connection.query<UpsertResult>(
       `UPDATE teams
        SET next_event_at_utc = ?, deadline_ms = ?, remaining_ms = ?, total_ms = ?, revision = revision + 1

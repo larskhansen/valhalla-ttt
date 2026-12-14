@@ -1,3 +1,4 @@
+import { maxRiders } from "@/lib/rider-colors";
 import { createTeam, listTeams } from "@/lib/team-store";
 import { newTeamRide } from "@/lib/team";
 import { isName, isRecord, isRide, readJson } from "@/lib/team-validation";
@@ -32,6 +33,13 @@ export const POST = async (request: Request) => {
   if (!isRide(ride)) {
     return Response.json(
       { error: "The saved rotation could not be imported." },
+      { status: 400 },
+    );
+  }
+
+  if (ride.riders.length > maxRiders) {
+    return Response.json(
+      { error: "A team can have at most eight riders." },
       { status: 400 },
     );
   }

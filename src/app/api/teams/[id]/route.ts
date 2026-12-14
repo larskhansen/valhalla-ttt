@@ -43,6 +43,12 @@ export const PUT = async (
 
   try {
     const saved = await saveTeam(id, body.revision, body.ride);
+    if (saved === "rider-limit") {
+      return Response.json(
+        { error: "A team can have at most eight riders." },
+        { status: 400 },
+      );
+    }
     if (saved) {
       return Response.json(saved);
     }

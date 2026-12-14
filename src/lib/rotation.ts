@@ -1,8 +1,11 @@
+import type { RiderColor } from "./rider-colors";
+
 export type Rider = {
   id: string;
   name: string;
   seconds: number;
   active: boolean;
+  color?: RiderColor;
 };
 
 export type Ride = {

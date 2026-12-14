@@ -4,6 +4,8 @@ RiderPanel helps Zwift teams coordinate rider changes during a team time trial. 
 
 MariaDB stores teams, rider rotations, and timer state. Use **Create team** to add a team, **Team** to switch between teams, and **Manage riders** to edit the lineup.
 
+Turn on **Countdown sound** before the event to hear the final ten seconds and a distinct start tone at zero. Each team can have up to eight riders. New riders receive an unused color. Select the square next to a rider’s pull time to change their color. Selecting a color already in use swaps the two riders’ colors.
+
 ## Run the app in Docker
 
 From the directory containing `package.json`, start the entire stack with Docker Compose.

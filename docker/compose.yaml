@@ -8,14 +8,28 @@ services:
       context: ..
       dockerfile: docker/Dockerfile
     depends_on:
-      mariadb:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     environment:
       MARIADB_HOST: "${MARIADB_HOST:?Set MARIADB_HOST}"
       MARIADB_PORT: "${MARIADB_PORT:?Set MARIADB_PORT}"
       MARIADB_PASSWORD: *mariadb-password
     ports:
       - "127.0.0.1:${WEB_PORT:-3000}:3000"
+
+  migrate:
+    image: mariadb:11.4
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      MYSQL_PWD: *mariadb-password
+    entrypoint:
+      - sh
+      - -ec
+      - mariadb --host="${MARIADB_HOST:?Set MARIADB_HOST}" --user="${MARIADB_USER:?Set MARIADB_USER}" --database="${MARIADB_DATABASE:?Set MARIADB_DATABASE}" < /migrations/003-rider-colors.sql
+    volumes:
+      - ./mariadb/003-rider-colors.sql:/migrations/003-rider-colors.sql:ro
 
   mariadb:
     image: mariadb:11.4
@@ -31,6 +45,7 @@ services:
       - mariadb-data:/var/lib/mysql
       - ./mariadb/001-teams.sql:/docker-entrypoint-initdb.d/001-teams.sql:ro
       - ./mariadb/002-team-state.sql:/docker-entrypoint-initdb.d/002-team-state.sql:ro
+      - ./mariadb/003-rider-colors.sql:/docker-entrypoint-initdb.d/003-rider-colors.sql:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s

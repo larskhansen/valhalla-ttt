@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { usePullSound } from "./pull-sound";
+import { newRequestKey } from "@/lib/team-client";
 import {
   RiderManager,
   RiderOrderButtons,
@@ -16,6 +17,13 @@ import {
   type Ride,
   type Rider,
 } from "@/lib/rotation";
+import {
+  availableRiderColor,
+  maxRiders,
+  riderColorNames,
+  riderColors,
+  type RiderColor,
+} from "@/lib/rider-colors";
 import shared from "../../styles/shared.module.css";
 import styles from "./ride-panel.module.css";
 
@@ -30,6 +38,8 @@ const eventTime = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
 });
+
+const currentTime = () => Date.now();
 
 const timeParts = (milliseconds: number) => {
   const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
@@ -46,9 +56,33 @@ type RiderRowProps = {
   last?: boolean;
   onMove: (id: string, direction: -1 | 1) => void;
   onToggle: (id: string) => void;
+  onEditColor: (id: string) => void;
+  onDuration: (id: string, seconds: number) => Promise<boolean>;
 };
 
-const RiderRow = ({ rider, index, last, onMove, onToggle }: RiderRowProps) => {
+const RiderRow = ({
+  rider,
+  index,
+  last,
+  onMove,
+  onToggle,
+  onEditColor,
+  onDuration,
+}: RiderRowProps) => {
+  const [durationDraft, setDurationDraft] = useState<string | null>(null);
+
+  const saveDuration = async () => {
+    if (durationDraft === null) {
+      return;
+    }
+
+    const seconds = Number(durationDraft);
+    if (seconds >= 1 && seconds <= 599 && seconds !== rider.seconds) {
+      await onDuration(rider.id, seconds);
+    }
+    setDurationDraft(null);
+  };
+
   return (
     <li className={index === 0 ? styles.currentRider : undefined}>
       <span className={styles.position}>
@@ -59,7 +93,39 @@ const RiderRow = ({ rider, index, last, onMove, onToggle }: RiderRowProps) => {
         {index === 0 && <span className={styles.riderStatus}>Leader</span>}
         {index === 1 && <span className={styles.riderStatus}>Next</span>}
       </div>
-      <div className={styles.duration}>{rider.seconds} s</div>
+      <div className={styles.riderPull}>
+        <button
+          type="button"
+          className={styles.colorSwatch}
+          style={{
+            backgroundColor: rider.color ? riderColors[rider.color] : undefined,
+          }}
+          aria-label={`Change color for ${rider.name}: ${rider.color ?? "Unassigned"}`}
+          title={rider.color ?? "Choose a color"}
+          aria-haspopup="dialog"
+          onClick={() => onEditColor(rider.id)}
+        />
+        <input
+          className={styles.duration}
+          type="text"
+          inputMode="numeric"
+          aria-label={`Pull time for ${rider.name} in seconds`}
+          value={durationDraft ?? rider.seconds}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            if (/^[0-9]{0,3}$/.test(value)) {
+              setDurationDraft(value);
+            }
+          }}
+          onBlur={saveDuration}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
+          }}
+        />
+      </div>
       <div className={shared.rowActions}>
         {index !== undefined && (
           <RiderOrderButtons
@@ -103,9 +169,12 @@ export const RidePanel = ({
   const [now, setNow] = useState<number | null>(null);
   const [eventDraft, setEventDraft] = useState("");
   const eventDialog = useRef<HTMLDialogElement>(null);
+  const colorDialog = useRef<HTMLDialogElement>(null);
+  const [colorRiderId, setColorRiderId] = useState<string | null>(null);
+  const upcomingEvent = useRef<number | null>(null);
 
   useEffect(() => {
-    const updateClock = () => setNow(Date.now());
+    const updateClock = () => setNow(currentTime());
     const initialize = window.setTimeout(updateClock, 0);
     const interval = window.setInterval(updateClock, 250);
     document.addEventListener("visibilitychange", updateClock);
@@ -116,12 +185,48 @@ export const RidePanel = ({
     };
   }, []);
 
+  useEffect(() => {
+    if (now === null) {
+      return;
+    }
+
+    const { eventAt, deadline, riders } = savedRide;
+    // Only start events whose countdown this panel observed before zero.
+    if (eventAt === null || now < eventAt) {
+      upcomingEvent.current = eventAt;
+      return;
+    }
+    if (upcomingEvent.current !== eventAt || deadline !== null) {
+      upcomingEvent.current = null;
+      return;
+    }
+    if (busy) {
+      return;
+    }
+
+    upcomingEvent.current = null;
+    const first = riders.find((rider) => rider.active);
+    if (first) {
+      const total = first.seconds * 1000;
+      void onSave({
+        ...savedRide,
+        deadline: eventAt + total,
+        remaining: total,
+        total,
+      });
+    }
+  }, [busy, now, onSave, savedRide]);
+
   const ride = now === null ? savedRide : advanceRide(savedRide, now);
   const active = ride.riders.filter((rider) => rider.active);
   const skipped = ride.riders.filter((rider) => !rider.active);
   const [front, next] = active;
+  const colorRider = ride.riders.find(({ id }) => id === colorRiderId);
   const running = ride.deadline !== null;
-  const { sound, enableSound, toggleSound } = usePullSound(ride.deadline);
+  const { sound, enableSound, toggleSound } = usePullSound(
+    ride.deadline,
+    ride.eventAt,
+  );
   const timeLeft = now === null ? ride.remaining : remainingTime(ride, now);
   const pullSeconds = Math.ceil(timeLeft / 1000);
   const minutes = String(Math.floor(pullSeconds / 60)).padStart(2, "0");
@@ -134,7 +239,7 @@ export const RidePanel = ({
       : ["--", "--", "--"];
 
   const updateRide = (change: (current: Ride, time: number) => Ride) => {
-    const time = Date.now();
+    const time = currentTime();
     setNow(time);
     const current = advanceRide(savedRide, time);
     const updated = change(current, time);
@@ -227,15 +332,49 @@ export const RidePanel = ({
   };
 
   const addRider = (name: string, seconds: number) => {
+    if (savedRide.riders.length >= maxRiders) {
+      return Promise.resolve(false);
+    }
+    const color = availableRiderColor(savedRide.riders);
     const rider = {
-      id: globalThis.crypto?.randomUUID?.() ?? String(Date.now()),
+      id: newRequestKey(),
       name,
       seconds,
       active: true,
+      color,
     };
     return updateRide((current, time) =>
       setLine(current, [...current.riders, rider], time),
     );
+  };
+
+  const editColor = (id: string) => {
+    setColorRiderId(id);
+    colorDialog.current?.showModal();
+  };
+
+  const chooseColor = async (color: RiderColor) => {
+    const saved = await updateRide((current) => {
+      const rider = current.riders.find(({ id }) => id === colorRiderId);
+      if (!rider || rider.color === color) {
+        return current;
+      }
+      return {
+        ...current,
+        riders: current.riders.map((entry) => {
+          if (entry.id === rider.id) {
+            return { ...entry, color };
+          }
+          if (entry.color === color) {
+            return { ...entry, color: rider.color };
+          }
+          return entry;
+        }),
+      };
+    });
+    if (saved) {
+      colorDialog.current?.close();
+    }
   };
 
   const deleteRider = (id: string) => {
@@ -414,7 +553,7 @@ export const RidePanel = ({
         </header>
         {active.length > 0 && (
           <div className={styles.lineHeading} aria-hidden="true">
-            <span>Pull time</span>
+            <span>Pull (s)</span>
           </div>
         )}
         <ol className={styles.line} aria-label="Active rider order">
@@ -426,6 +565,8 @@ export const RidePanel = ({
               last={index === active.length - 1}
               onMove={moveRider}
               onToggle={toggleRider}
+              onEditColor={editColor}
+              onDuration={setDuration}
             />
           ))}
         </ol>
@@ -442,12 +583,66 @@ export const RidePanel = ({
                   rider={rider}
                   onMove={moveRider}
                   onToggle={toggleRider}
+                  onEditColor={editColor}
+                  onDuration={setDuration}
                 />
               ))}
             </ul>
           </div>
         )}
       </section>
+
+      <dialog
+        ref={colorDialog}
+        className={shared.dialog + " " + styles.colorDialog}
+        aria-labelledby="color-dialog-title"
+        onClose={() => setColorRiderId(null)}
+      >
+        <h2 id="color-dialog-title">Rider color</h2>
+        {colorRider && (
+          <ul className={styles.colorOptions}>
+            {riderColorNames.map((color) => {
+              const owner = ride.riders.find(
+                (rider) => rider.color === color && rider.id !== colorRider.id,
+              );
+              return (
+                <li key={color}>
+                  <button
+                    type="button"
+                    className={styles.colorOption}
+                    aria-pressed={colorRider.color === color}
+                    onClick={() => void chooseColor(color)}
+                  >
+                    <span
+                      className={styles.colorSwatch}
+                      style={{ backgroundColor: riderColors[color] }}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {color}
+                      {owner && <small>Swap with {owner.name}</small>}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {error && (
+          <p className={shared.dialogError} role="alert">
+            {error}
+          </p>
+        )}
+        <div className={shared.dialogActions}>
+          <button
+            type="button"
+            className={shared.extend}
+            onClick={() => colorDialog.current?.close()}
+          >
+            Cancel
+          </button>
+        </div>
+      </dialog>
 
       <dialog
         ref={eventDialog}

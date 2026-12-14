@@ -20,6 +20,8 @@ Set `MARIADB_PORT` in `docker/.env` to change the host port. The Compose web ser
 
 ## Update an existing database
 
+Starting the full Compose stack runs the rider color migration before the web app starts. If you run Next.js from the terminal with an existing database volume, run `docker compose run --rm migrate` after starting MariaDB.
+
 MariaDB runs the numbered SQL files when it initializes the database volume. If the database was already initialized with `001-teams.sql`, apply the schema update with this command.
 
 ```sh

@@ -1,3 +1,4 @@
+import { isRiderColor } from "./rider-colors";
 import type { Ride, Rider } from "./rotation";
 
 const earliestEvent = Date.UTC(1000, 0, 1);
@@ -33,7 +34,8 @@ const isRider = (value: unknown): value is Rider => {
     /^[A-Za-z0-9_-]{1,64}$/.test(value.id) &&
     isName(value.name, 32) &&
     isInteger(value.seconds, 1, 599) &&
-    typeof value.active === "boolean"
+    typeof value.active === "boolean" &&
+    (value.color === undefined || isRiderColor(value.color))
   );
 };
 
@@ -46,7 +48,11 @@ export const isRide = (value: unknown): value is Ride => {
     return false;
   }
 
+  const colors = value.riders.flatMap(({ color }) =>
+    color === undefined ? [] : [color],
+  );
   return (
+    new Set(colors).size === colors.length &&
     new Set(value.riders.map((rider) => rider.id)).size ===
       value.riders.length &&
     (value.eventAt === null ||
