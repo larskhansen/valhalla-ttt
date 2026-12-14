@@ -25,6 +25,49 @@ export const TeamPanel = ({ initialTeam }: { initialTeam: Team }) => {
     return () => window.clearTimeout(start);
   }, []);
 
+  const teamId = team.id;
+  useEffect(() => {
+    let disposed = false;
+    let refreshing = false;
+
+    const refresh = async () => {
+      if (document.hidden || refreshing || operation.current) {
+        return;
+      }
+
+      refreshing = true;
+      try {
+        const latest = await teamRequest<Team>("/" + teamId);
+        if (!disposed && !operation.current) {
+          setTeam((current) =>
+            latest.id === current.id && latest.revision > current.revision
+              ? latest
+              : current,
+          );
+        }
+      } catch (failure) {
+        if (
+          !disposed &&
+          !operation.current &&
+          failure instanceof TeamRequestError &&
+          failure.status === 401
+        ) {
+          window.location.reload();
+        }
+      } finally {
+        refreshing = false;
+      }
+    };
+
+    const interval = window.setInterval(refresh, 2_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      disposed = true;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [teamId]);
+
   const run = async (work: () => Promise<void>, fallback: string) => {
     if (operation.current) {
       return false;
