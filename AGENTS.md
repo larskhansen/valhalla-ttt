@@ -4,6 +4,10 @@
 
 Write all project documentation and user-facing interface text in English, including labels, help text, and messages.
 
+## Git workflow
+
+Never push to GitHub. The project owner handles all pushes.
+
 ## Project layout
 
 - Work in `www`, the npm project and Docker build context. The App Router files live in `src/app`. Keep top-level page styles in `src/app/page.module.css` and route handlers under `src/app/api`.
