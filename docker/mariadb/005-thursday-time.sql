@@ -1,0 +1,2 @@
+ALTER TABLE teams
+    ADD COLUMN IF NOT EXISTS thursday_time CHAR(5) CHARACTER SET ascii COLLATE ascii_bin NULL;

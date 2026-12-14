@@ -14,6 +14,7 @@ export type Ride = {
   remaining: number;
   total: number;
   eventAt: number | null;
+  thursdayTime?: string;
 };
 
 const copenhagenInput = new Intl.DateTimeFormat("sv-SE", {
@@ -40,8 +41,13 @@ export const parseEventInput = (value: string) => {
   return null;
 };
 
-export const nextThursday = (now: number) => {
-  const date = new Date(eventInput(now).slice(0, 10) + "T19:00Z");
+export const defaultThursdayTime = "19:00";
+
+export const isThursdayTime = (value: unknown): value is string =>
+  typeof value === "string" && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(value);
+
+export const nextThursday = (now: number, time = defaultThursdayTime) => {
+  const date = new Date(eventInput(now).slice(0, 10) + "T" + time + "Z");
   date.setUTCDate(date.getUTCDate() + ((4 - date.getUTCDay() + 7) % 7));
 
   const eventAt = parseEventInput(date.toISOString().slice(0, 16))!;
@@ -51,6 +57,16 @@ export const nextThursday = (now: number) => {
 
   date.setUTCDate(date.getUTCDate() + 7);
   return parseEventInput(date.toISOString().slice(0, 16))!;
+};
+
+export const scheduledEventAt = (ride: Ride, now: number) => {
+  if (!ride.thursdayTime) {
+    return ride.eventAt;
+  }
+
+  // Keep the zero display and the start cue on the current race before rolling forward.
+  const occurrence = nextThursday(now - 60_000, ride.thursdayTime);
+  return Math.max(ride.eventAt ?? occurrence, occurrence);
 };
 
 export const initialRide: Ride = {

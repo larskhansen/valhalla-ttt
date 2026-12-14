@@ -9,10 +9,12 @@ import {
   advanceRide,
   changeDuration,
   cutPull,
+  defaultThursdayTime,
   eventInput,
+  isThursdayTime,
   nextThursday,
-  parseEventInput,
   remainingTime,
+  scheduledEventAt,
   setLine,
   type Ride,
   type Rider,
@@ -168,6 +170,8 @@ export const RidePanel = ({
 }: RidePanelProps) => {
   const [now, setNow] = useState<number | null>(null);
   const [eventDraft, setEventDraft] = useState("");
+  const eventAt =
+    now === null ? savedRide.eventAt : scheduledEventAt(savedRide, now);
   const eventDialog = useRef<HTMLDialogElement>(null);
   const colorDialog = useRef<HTMLDialogElement>(null);
   const [colorRiderId, setColorRiderId] = useState<string | null>(null);
@@ -190,7 +194,7 @@ export const RidePanel = ({
       return;
     }
 
-    const { eventAt, deadline, riders } = savedRide;
+    const { deadline, riders } = savedRide;
     // Only start events whose countdown this panel observed before zero.
     if (eventAt === null || now < eventAt) {
       upcomingEvent.current = eventAt;
@@ -215,7 +219,7 @@ export const RidePanel = ({
         total,
       });
     }
-  }, [busy, now, onSave, savedRide]);
+  }, [busy, eventAt, now, onSave, savedRide]);
 
   const ride = now === null ? savedRide : advanceRide(savedRide, now);
   const active = ride.riders.filter((rider) => rider.active);
@@ -225,17 +229,16 @@ export const RidePanel = ({
   const running = ride.deadline !== null;
   const { sound, enableSound, toggleSound } = usePullSound(
     ride.deadline,
-    ride.eventAt,
+    eventAt,
   );
   const timeLeft = now === null ? ride.remaining : remainingTime(ride, now);
   const pullSeconds = Math.ceil(timeLeft / 1000);
   const minutes = String(Math.floor(pullSeconds / 60)).padStart(2, "0");
   const seconds = String(pullSeconds % 60).padStart(2, "0");
-  const eventStarted =
-    now !== null && ride.eventAt !== null && now >= ride.eventAt;
+  const eventStarted = now !== null && eventAt !== null && now >= eventAt;
   const countdown =
-    ride.eventAt !== null && now !== null
-      ? timeParts(ride.eventAt - now)
+    eventAt !== null && now !== null
+      ? timeParts(eventAt - now)
       : ["--", "--", "--"];
 
   const updateRide = (change: (current: Ride, time: number) => Ride) => {
@@ -315,18 +318,23 @@ export const RidePanel = ({
 
   const saveEvent = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const eventAt = parseEventInput(eventDraft);
-    if (eventAt === null) {
+    if (!isThursdayTime(eventDraft)) {
       const input = event.currentTarget.elements.namedItem(
         "event",
       ) as HTMLInputElement;
       input.setCustomValidity(
-        "Choose a valid date and time in Copenhagen time.",
+        "Enter a Thursday start time in Copenhagen time.",
       );
       input.reportValidity();
       return;
     }
-    if (await updateRide((current) => ({ ...current, eventAt }))) {
+    if (
+      await updateRide((current, time) => ({
+        ...current,
+        thursdayTime: eventDraft,
+        eventAt: nextThursday(time, eventDraft),
+      }))
+    ) {
       eventDialog.current?.close();
     }
   };
@@ -415,9 +423,9 @@ export const RidePanel = ({
               <span aria-hidden="true" /> Next event
             </h2>
             <p>
-              {ride.eventAt === null
-                ? "Thursday · 19:00 Copenhagen time"
-                : `${eventDate.format(ride.eventAt)} · ${eventTime.format(ride.eventAt)} Copenhagen time`}
+              {eventAt === null
+                ? `Thursday · ${ride.thursdayTime ?? defaultThursdayTime} Copenhagen time`
+                : `${eventDate.format(eventAt)} · ${eventTime.format(eventAt)} Copenhagen time`}
             </p>
           </div>
           <button
@@ -425,7 +433,10 @@ export const RidePanel = ({
             className={styles.eventEdit}
             onClick={() => {
               setEventDraft(
-                eventInput(ride.eventAt ?? nextThursday(Date.now())),
+                ride.thursdayTime ??
+                  (eventAt === null
+                    ? defaultThursdayTime
+                    : eventInput(eventAt).slice(-5)),
               );
               eventDialog.current?.showModal();
             }}
@@ -650,12 +661,12 @@ export const RidePanel = ({
         aria-labelledby="event-dialog-title"
       >
         <form noValidate onSubmit={saveEvent}>
-          <h2 id="event-dialog-title">Edit event time</h2>
-          <label htmlFor="event">Date and time in Copenhagen time</label>
+          <h2 id="event-dialog-title">Thursday start time</h2>
+          <label htmlFor="event">Thursday start time in Copenhagen time</label>
           <input
             id="event"
             name="event"
-            type="datetime-local"
+            type="time"
             value={eventDraft}
             required
             onChange={(event) => {

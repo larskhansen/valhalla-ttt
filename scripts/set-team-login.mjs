@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import mariadb from "mariadb";
-import { nextThursday } from "../src/lib/rotation.ts";
+import { defaultThursdayTime, nextThursday } from "../src/lib/rotation.ts";
 import {
   hashTeamPassword,
   teamUsername,
@@ -53,8 +53,8 @@ if (!username || !name || name.length > 100 || !validTeamPassword(password)) {
         .slice(0, -1)
         .replace("T", " ");
       await connection.query(
-        "INSERT INTO teams (name, login_username, password_hash, next_event_at_utc) VALUES (?, ?, ?, ?)",
-        [name, username, hash, eventAt],
+        "INSERT INTO teams (name, login_username, password_hash, next_event_at_utc, thursday_time) VALUES (?, ?, ?, ?, ?)",
+        [name, username, hash, eventAt, defaultThursdayTime],
       );
     }
     await connection.commit();

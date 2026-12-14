@@ -67,11 +67,17 @@ export const TeamPanel = ({ initialTeam }: { initialTeam: Team }) => {
     }, "Could not save the rotation. Try again.");
 
   const importRide = async () => {
-    if (
-      legacyRide &&
-      !team.ride.riders.length &&
-      (await saveRide(legacyRide))
-    ) {
+    if (!legacyRide || team.ride.riders.length) {
+      return;
+    }
+    const ride = team.ride.thursdayTime
+      ? {
+          ...legacyRide,
+          thursdayTime: team.ride.thursdayTime,
+          eventAt: team.ride.eventAt,
+        }
+      : legacyRide;
+    if (await saveRide(ride)) {
       markLegacyRideImported(team.id);
       setLegacyRide(null);
     }

@@ -30,9 +30,11 @@ services:
       - >-
         mariadb --host="${MARIADB_HOST:?Set MARIADB_HOST}" --user="${MARIADB_USER:?Set MARIADB_USER}" --database="${MARIADB_DATABASE:?Set MARIADB_DATABASE}" < /migrations/003-rider-colors.sql
         && mariadb --host="${MARIADB_HOST:?Set MARIADB_HOST}" --user="${MARIADB_USER:?Set MARIADB_USER}" --database="${MARIADB_DATABASE:?Set MARIADB_DATABASE}" < /migrations/004-team-login.sql
+        && mariadb --host="${MARIADB_HOST:?Set MARIADB_HOST}" --user="${MARIADB_USER:?Set MARIADB_USER}" --database="${MARIADB_DATABASE:?Set MARIADB_DATABASE}" < /migrations/005-thursday-time.sql
     volumes:
       - ./mariadb/003-rider-colors.sql:/migrations/003-rider-colors.sql:ro
       - ./mariadb/004-team-login.sql:/migrations/004-team-login.sql:ro
+      - ./mariadb/005-thursday-time.sql:/migrations/005-thursday-time.sql:ro
 
   mariadb:
     image: mariadb:11.4
@@ -50,6 +52,7 @@ services:
       - ./mariadb/002-team-state.sql:/docker-entrypoint-initdb.d/002-team-state.sql:ro
       - ./mariadb/003-rider-colors.sql:/docker-entrypoint-initdb.d/003-rider-colors.sql:ro
       - ./mariadb/004-team-login.sql:/docker-entrypoint-initdb.d/004-team-login.sql:ro
+      - ./mariadb/005-thursday-time.sql:/docker-entrypoint-initdb.d/005-thursday-time.sql:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s

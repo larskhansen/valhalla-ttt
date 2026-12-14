@@ -4,6 +4,8 @@ RiderPanel helps Valhalla teams coordinate rider changes during a team time tria
 
 MariaDB stores teams, rider rotations, and timer state. Sign in with your team account, then use **Manage riders** to edit the lineup.
 
+Use **Edit time** in the green event panel to set the team’s weekly Thursday start time in Copenhagen time. The app saves the time and uses it for each Thursday’s countdown.
+
 Turn on **Countdown sound** before the event to hear the final ten seconds and a distinct start tone at zero. Each team can have up to eight riders. New riders receive an unused color. Select the square next to a rider’s pull time to change their color. Selecting a color already in use swaps the two riders’ colors.
 
 ## Run the app in Docker

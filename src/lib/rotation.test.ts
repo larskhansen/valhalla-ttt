@@ -7,6 +7,7 @@ import {
   nextThursday,
   parseEventInput,
   remainingTime,
+  scheduledEventAt,
   setLine,
   type Ride,
 } from "./rotation";
@@ -131,4 +132,15 @@ describe("Copenhagen event times", () => {
     expect(nextThursday(event - 1)).toBe(event);
     expect(nextThursday(event)).toBe(Date.parse("2026-04-02T17:00:00Z"));
   });
+});
+
+test("keeps a Thursday start time across the daylight saving change", () => {
+  const winterStart = Date.parse("2026-03-26T18:45:00Z");
+  const summerStart = Date.parse("2026-04-02T17:45:00Z");
+  const ride = { ...runningRide, eventAt: winterStart, thursdayTime: "19:45" };
+
+  expect(nextThursday(winterStart - 1, "19:45")).toBe(winterStart);
+  expect(scheduledEventAt(ride, winterStart)).toBe(winterStart);
+  expect(scheduledEventAt(ride, winterStart + 59_999)).toBe(winterStart);
+  expect(scheduledEventAt(ride, winterStart + 60_000)).toBe(summerStart);
 });

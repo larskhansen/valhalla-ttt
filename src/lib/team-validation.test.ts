@@ -63,3 +63,9 @@ describe("JSON request decoding", () => {
     await expect(readJson(request)).resolves.toBeNull();
   });
 });
+
+test("accepts a 24-hour Thursday time and rejects invalid values", () => {
+  expect(isRide({ ...ride, thursdayTime: "00:00" })).toBe(true);
+  expect(isRide({ ...ride, thursdayTime: "24:00" })).toBe(false);
+  expect(isRide({ ...ride, thursdayTime: "19:60" })).toBe(false);
+});

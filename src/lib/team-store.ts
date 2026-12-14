@@ -4,7 +4,7 @@ import mariadb, {
   type UpsertResult,
 } from "mariadb";
 import { assignRiderColors, isRiderColor, maxRiders } from "./rider-colors";
-import type { Ride } from "./rotation";
+import { isThursdayTime, type Ride } from "./rotation";
 import type { Team, TeamSummary } from "./team";
 
 const server = globalThis as typeof globalThis & { riderPanelPool?: Pool };
@@ -51,7 +51,13 @@ const rideColumns = (ride: Ride) => {
     ride.eventAt === null
       ? null
       : new Date(ride.eventAt).toISOString().slice(0, -1).replace("T", " ");
-  return [eventAt, ride.deadline, ride.remaining, ride.total];
+  return [
+    eventAt,
+    ride.thursdayTime ?? null,
+    ride.deadline,
+    ride.remaining,
+    ride.total,
+  ];
 };
 
 const insertRiders = async (
@@ -79,6 +85,7 @@ const insertRiders = async (
 type TeamRow = TeamSummary & {
   revision: number;
   next_event_at_utc: string | null;
+  thursday_time: string | null;
   deadline_ms: number | null;
   remaining_ms: number;
   total_ms: number;
@@ -91,7 +98,7 @@ type TeamRow = TeamSummary & {
 
 export const getTeam = async (id: number): Promise<Team | null> => {
   const rows = await db().query<TeamRow[]>(
-    `SELECT t.id, t.name, t.revision, t.next_event_at_utc, t.deadline_ms, t.remaining_ms, t.total_ms,
+    `SELECT t.id, t.name, t.revision, t.next_event_at_utc, t.thursday_time, t.deadline_ms, t.remaining_ms, t.total_ms,
             COALESCE(r.rider_key, CAST(r.id AS CHAR)) AS rider_id, r.name AS rider_name, r.pull_seconds, r.active, r.rider_color
      FROM teams t LEFT JOIN team_riders r ON r.team_id = t.id
      WHERE t.id = ? ORDER BY r.rotation_position`,
@@ -130,6 +137,9 @@ export const getTeam = async (id: number): Promise<Team | null> => {
         first.next_event_at_utc === null
           ? null
           : Date.parse(first.next_event_at_utc.replace(" ", "T") + "Z"),
+      ...(isThursdayTime(first.thursday_time)
+        ? { thursdayTime: first.thursday_time }
+        : {}),
       deadline: first.deadline_ms,
       remaining: first.remaining_ms || initialTime,
       total: first.total_ms || initialTime,
@@ -165,7 +175,7 @@ export const saveTeam = async (
 
     const result = await connection.query<UpsertResult>(
       `UPDATE teams
-       SET next_event_at_utc = ?, deadline_ms = ?, remaining_ms = ?, total_ms = ?, revision = revision + 1
+       SET next_event_at_utc = ?, thursday_time = ?, deadline_ms = ?, remaining_ms = ?, total_ms = ?, revision = revision + 1
        WHERE id = ? AND revision = ?`,
       [...rideColumns(ride), id, revision],
     );

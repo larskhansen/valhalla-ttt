@@ -1,5 +1,5 @@
 import { isRiderColor } from "./rider-colors";
-import type { Ride, Rider } from "./rotation";
+import { isThursdayTime, type Ride, type Rider } from "./rotation";
 
 const earliestEvent = Date.UTC(1000, 0, 1);
 const latestEvent = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
@@ -55,6 +55,7 @@ export const isRide = (value: unknown): value is Ride => {
     new Set(colors).size === colors.length &&
     new Set(value.riders.map((rider) => rider.id)).size ===
       value.riders.length &&
+    (value.thursdayTime === undefined || isThursdayTime(value.thursdayTime)) &&
     (value.eventAt === null ||
       isInteger(value.eventAt, earliestEvent, latestEvent)) &&
     (value.deadline === null ||

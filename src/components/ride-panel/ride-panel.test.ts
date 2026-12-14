@@ -219,3 +219,36 @@ test("assigns the last unused color and prevents adding a ninth rider", async ()
       .disabled,
   ).toBe(true);
 });
+
+test("saves a Thursday time and updates the event countdown", async () => {
+  const { clock, save } = renderPanel({
+    ...runningRide,
+    deadline: null,
+    eventAt: Date.parse("2026-01-15T18:00:00Z"),
+    thursdayTime: "19:00",
+  });
+  const now = Date.parse("2026-01-15T18:00:00Z");
+  clock.mockReturnValue(now - 1_000);
+  act(() => document.dispatchEvent(new Event("visibilitychange")));
+  mockDialogs();
+  fireEvent.click(screen.getByRole("button", { name: "Edit time" }));
+  const time = screen.getByLabelText<HTMLInputElement>(
+    "Thursday start time in Copenhagen time",
+  );
+  expect(time.value).toBe("19:00");
+  fireEvent.change(time, { target: { value: "19:45" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save time" }));
+
+  await waitFor(() =>
+    expect(save).toHaveBeenLastCalledWith({
+      ...runningRide,
+      deadline: null,
+      eventAt: Date.parse("2026-01-15T18:45:00Z"),
+      thursdayTime: "19:45",
+    }),
+  );
+  expect(
+    screen.getByRole("timer", { name: "Time until the event starts" })
+      .textContent,
+  ).toBe("00Hours45Minutes01Seconds");
+});
