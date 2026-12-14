@@ -1,0 +1,33 @@
+.login {
+  width: min(100%, 400px);
+  margin: 0 auto;
+  padding: clamp(18px, 5vw, 28px);
+  border-radius: 18px;
+  background: var(--white);
+}
+
+.form {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.form label {
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.form input {
+  min-height: 42px;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border: 1px solid #cdd8cf;
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+}
+
+.error {
+  color: #842d25;
+  font-size: 14px;
+}

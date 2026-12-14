@@ -1,5 +1,14 @@
+import { signedInTeam } from "@/lib/team-session";
 import { getTeam, saveTeam } from "@/lib/team-store";
 import { isInteger, isRecord, isRide, readJson } from "@/lib/team-validation";
+
+const authorize = async (id: number) => {
+  const signedIn = await signedInTeam();
+  if (signedIn === null) {
+    return Response.json({ error: "Sign in to continue." }, { status: 401 });
+  }
+  return signedIn === id ? null : missingTeam();
+};
 
 const missingTeam = () =>
   Response.json({ error: "Team not found." }, { status: 404 });
@@ -13,6 +22,10 @@ export const GET = async (
     return missingTeam();
   }
   try {
+    const denied = await authorize(id);
+    if (denied) {
+      return denied;
+    }
     const team = await getTeam(id);
     return team ? Response.json(team) : missingTeam();
   } catch (error) {
@@ -32,16 +45,20 @@ export const PUT = async (
   if (!isInteger(id, 1, 4_294_967_295)) {
     return missingTeam();
   }
-  const body = await readJson(request);
-  if (
-    !isRecord(body) ||
-    !isInteger(body.revision, 0, 4_294_967_294) ||
-    !isRide(body.ride)
-  ) {
-    return Response.json({ error: "Invalid rotation." }, { status: 400 });
-  }
-
   try {
+    const denied = await authorize(id);
+    if (denied) {
+      return denied;
+    }
+    const body = await readJson(request);
+    if (
+      !isRecord(body) ||
+      !isInteger(body.revision, 0, 4_294_967_294) ||
+      !isRide(body.ride)
+    ) {
+      return Response.json({ error: "Invalid rotation." }, { status: 400 });
+    }
+
     const saved = await saveTeam(id, body.revision, body.ride);
     if (saved === "rider-limit") {
       return Response.json(

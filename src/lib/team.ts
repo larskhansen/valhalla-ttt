@@ -1,4 +1,4 @@
-import { nextThursday, type Ride } from "./rotation";
+import type { Ride } from "./rotation";
 
 export type TeamSummary = {
   id: number;
@@ -8,14 +8,4 @@ export type TeamSummary = {
 export type Team = TeamSummary & {
   revision: number;
   ride: Ride;
-};
-
-export const newTeamRide = (now: number): Ride => {
-  return {
-    riders: [],
-    deadline: null,
-    remaining: 0,
-    total: 0,
-    eventAt: nextThursday(now),
-  };
 };

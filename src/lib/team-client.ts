@@ -1,13 +1,12 @@
 import { nextThursday, type Ride } from "./rotation";
 import type { Team } from "@/lib/team";
 
-export const selectedTeamKey = "rider-panel-selected-team";
 const legacyRideKey = "zwift-ttt-ride-v1";
-const importKey = "rider-panel-legacy-import-key";
 const importedKey = "rider-panel-legacy-imported";
 
 export class TeamRequestError extends Error {
   team?: Team;
+  status?: number;
 }
 
 export const newRequestKey = () => {
@@ -33,60 +32,32 @@ export const teamRequest = async <T>(
   if (!response.ok) {
     const error = new TeamRequestError(result.error);
     error.team = result.team;
+    error.status = response.status;
     throw error;
   }
   return result;
 };
 
-export const readSelection = () => {
+export const readLegacyRide = (): Ride | null => {
   try {
-    return Number(localStorage.getItem(selectedTeamKey));
-  } catch {
-    return 0;
-  }
-};
-
-export const rememberSelection = (id: number) => {
-  try {
-    localStorage.setItem(selectedTeamKey, String(id));
-  } catch {
-    // The selected team is still available for the current page.
-  }
-};
-
-export const importLegacyTeam = async (): Promise<Team | null> => {
-  const importRotation = async () => {
-    let source: string | null;
-    let key: string;
-    try {
-      source = localStorage.getItem(legacyRideKey);
-      if (!source || localStorage.getItem(importedKey)) {
-        return null;
-      }
-      key = localStorage.getItem(importKey) ?? newRequestKey();
-      localStorage.setItem(importKey, key);
-    } catch {
+    const source = localStorage.getItem(legacyRideKey);
+    if (!source || localStorage.getItem(importedKey)) {
       return null;
     }
-
-    const saved: Ride | null = JSON.parse(source);
-    if (!saved) {
-      throw new Error("Missing browser rotation");
+    const ride: Ride | null = JSON.parse(source);
+    if (!ride || !Array.isArray(ride.riders)) {
+      return null;
     }
-    const ride = {
-      ...saved,
-      eventAt: saved.eventAt ?? nextThursday(Date.now()),
-    };
-    const team = await teamRequest<Team>("", "POST", {
-      name: "Imported team",
-      key,
-      ride,
-    });
-    localStorage.setItem(importedKey, String(team.id));
-    return team;
-  };
+    return { ...ride, eventAt: ride.eventAt ?? nextThursday(Date.now()) };
+  } catch {
+    return null;
+  }
+};
 
-  return navigator.locks
-    ? navigator.locks.request(importKey, importRotation)
-    : importRotation();
+export const markLegacyRideImported = (teamId: number) => {
+  try {
+    localStorage.setItem(importedKey, String(teamId));
+  } catch {
+    // The rotation has already been saved to the team.
+  }
 };

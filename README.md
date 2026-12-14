@@ -1,8 +1,8 @@
 # RiderPanel
 
-RiderPanel helps Zwift teams coordinate rider changes during a team time trial. Choose a team, set the rider order and pull times, and start the timer. The panel shows who is leading, who is up next, and how much time is left. The timer can play a short beep each second from 10 to 1 and a longer signal at the handoff. Race times are shown in Copenhagen time.
+RiderPanel helps Valhalla teams coordinate rider changes during a team time trial. Choose a team, set the rider order and pull times, and start the timer. The panel shows who is leading, who is up next, and how much time is left. The timer can play a short beep each second from 10 to 1 and a longer signal at the handoff. Race times are shown in Copenhagen time.
 
-MariaDB stores teams, rider rotations, and timer state. Use **Create team** to add a team, **Team** to switch between teams, and **Manage riders** to edit the lineup.
+MariaDB stores teams, rider rotations, and timer state. Sign in with your team account, then use **Manage riders** to edit the lineup.
 
 Turn on **Countdown sound** before the event to hear the final ten seconds and a distinct start tone at zero. Each team can have up to eight riders. New riders receive an unused color. Select the square next to a rider’s pull time to change their color. Selecting a color already in use swaps the two riders’ colors.
 
@@ -43,9 +43,25 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000/). To run a production build directly from the terminal, use `npm run build && npm start`. Stop any Compose web container before starting the terminal server on the same port.
 
+## Set up a team login
+
+Team accounts are provisioned from the terminal. Start MariaDB and run the migrations before setting a password. Run the following in Bash or Zsh, then enter the password when prompted.
+
+```sh
+docker compose up -d --wait mariadb
+docker compose run --rm migrate
+printf 'Team password: '
+IFS= read -rs RIDER_PANEL_PASSWORD
+printf '\n'
+printf '%s' "$RIDER_PANEL_PASSWORD" | npm run team:login -- sausage
+unset RIDER_PANEL_PASSWORD
+```
+
+The username is the default team name. To attach a login to a differently named team, pass its existing name as a second argument, for example `npm run team:login -- sausage "Sausage Racing"`. The command uses the MariaDB settings in `.env.local` or the local defaults. Running it again for an existing account changes the password and signs out its sessions. Use HTTPS when serving the app outside localhost.
+
 ## Import a previous rider rotation
 
-Open RiderPanel with the same browser profile, host, and port you used when you saved the rotation in the browser. The app automatically imports it as **Imported team** and keeps the browser copy.
+Open RiderPanel with the same browser profile, host, and port you used when you saved the rotation in the browser. Sign in to an empty team and select **Import browser rotation**. The browser keeps its copy.
 
 ## Check your changes
 

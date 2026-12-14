@@ -27,9 +27,12 @@ services:
     entrypoint:
       - sh
       - -ec
-      - mariadb --host="${MARIADB_HOST:?Set MARIADB_HOST}" --user="${MARIADB_USER:?Set MARIADB_USER}" --database="${MARIADB_DATABASE:?Set MARIADB_DATABASE}" < /migrations/003-rider-colors.sql
+      - >-
+        mariadb --host="${MARIADB_HOST:?Set MARIADB_HOST}" --user="${MARIADB_USER:?Set MARIADB_USER}" --database="${MARIADB_DATABASE:?Set MARIADB_DATABASE}" < /migrations/003-rider-colors.sql
+        && mariadb --host="${MARIADB_HOST:?Set MARIADB_HOST}" --user="${MARIADB_USER:?Set MARIADB_USER}" --database="${MARIADB_DATABASE:?Set MARIADB_DATABASE}" < /migrations/004-team-login.sql
     volumes:
       - ./mariadb/003-rider-colors.sql:/migrations/003-rider-colors.sql:ro
+      - ./mariadb/004-team-login.sql:/migrations/004-team-login.sql:ro
 
   mariadb:
     image: mariadb:11.4
@@ -46,6 +49,7 @@ services:
       - ./mariadb/001-teams.sql:/docker-entrypoint-initdb.d/001-teams.sql:ro
       - ./mariadb/002-team-state.sql:/docker-entrypoint-initdb.d/002-team-state.sql:ro
       - ./mariadb/003-rider-colors.sql:/docker-entrypoint-initdb.d/003-rider-colors.sql:ro
+      - ./mariadb/004-team-login.sql:/docker-entrypoint-initdb.d/004-team-login.sql:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s

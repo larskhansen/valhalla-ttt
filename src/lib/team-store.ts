@@ -9,7 +9,7 @@ import type { Team, TeamSummary } from "./team";
 
 const server = globalThis as typeof globalThis & { riderPanelPool?: Pool };
 
-const db = () => {
+export const db = () => {
   const password = process.env.MARIADB_PASSWORD;
   if (!password) {
     throw new Error("Missing MARIADB_PASSWORD");
@@ -76,12 +76,6 @@ const insertRiders = async (
   );
 };
 
-export const listTeams = async () => {
-  return db().query<TeamSummary[]>(
-    "SELECT id, name FROM teams ORDER BY name, id",
-  );
-};
-
 type TeamRow = TeamSummary & {
   revision: number;
   next_event_at_utc: string | null;
@@ -141,39 +135,6 @@ export const getTeam = async (id: number): Promise<Team | null> => {
       total: first.total_ms || initialTime,
     },
   };
-};
-
-export const createTeam = async (
-  name: string,
-  key: string,
-  draft: Ride,
-): Promise<Team> => {
-  const ride = { ...draft, riders: assignRiderColors(draft.riders) };
-  try {
-    return await transaction(async (connection) => {
-      const result = await connection.query<UpsertResult>(
-        `INSERT INTO teams (name, creation_key, next_event_at_utc, deadline_ms, remaining_ms, total_ms)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [name, key, ...rideColumns(ride)],
-      );
-      const id = Number(result.insertId);
-      await insertRiders(connection, id, ride);
-      return { id, name, revision: 0, ride };
-    });
-  } catch (error) {
-    if (!(error instanceof mariadb.SqlError) || error.code !== "ER_DUP_ENTRY") {
-      throw error;
-    }
-    const [existing] = await db().query<{ id: number }[]>(
-      "SELECT id FROM teams WHERE creation_key = ?",
-      [key],
-    );
-    const team = existing && (await getTeam(existing.id));
-    if (!team) {
-      throw error;
-    }
-    return team;
-  }
 };
 
 export const saveTeam = async (
