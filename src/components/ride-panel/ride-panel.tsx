@@ -1,10 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { usePullSound } from "./pull-sound";
 import { newRequestKey } from "@/lib/team-client";
-import {
-  RiderManager,
-  RiderOrderButtons,
-} from "@/components/rider-manager/rider-manager";
+import { RiderManager } from "@/components/rider-manager/rider-manager";
 import {
   advanceRide,
   changeDuration,
@@ -55,8 +52,6 @@ const timeParts = (milliseconds: number) => {
 type RiderRowProps = {
   rider: Rider;
   index?: number;
-  last?: boolean;
-  onMove: (id: string, direction: -1 | 1) => void;
   onToggle: (id: string) => void;
   onEditColor: (id: string) => void;
   onDuration: (id: string, seconds: number) => Promise<boolean>;
@@ -65,8 +60,6 @@ type RiderRowProps = {
 const RiderRow = ({
   rider,
   index,
-  last,
-  onMove,
   onToggle,
   onEditColor,
   onDuration,
@@ -129,14 +122,6 @@ const RiderRow = ({
         />
       </div>
       <div className={shared.rowActions}>
-        {index !== undefined && (
-          <RiderOrderButtons
-            rider={rider}
-            first={index === 0}
-            last={last}
-            onMove={onMove}
-          />
-        )}
         <button
           type="button"
           className={styles.skip}
@@ -284,19 +269,18 @@ export const RidePanel = ({
 
   const moveRider = (id: string, direction: -1 | 1) => {
     updateRide((current, time) => {
-      const line = current.riders.filter((rider) => rider.active);
-      const index = line.findIndex((rider) => rider.id === id);
-      const destination = index + direction;
-      if (index < 0 || !line[destination]) {
+      const activeRiders = current.riders.filter((rider) => rider.active);
+      const index = activeRiders.findIndex((rider) => rider.id === id);
+      const destination = activeRiders[index + direction];
+      if (index < 0 || !destination) {
         return current;
       }
 
-      [line[index], line[destination]] = [line[destination], line[index]];
-      return setLine(
-        current,
-        [...line, ...current.riders.filter((rider) => !rider.active)],
-        time,
-      );
+      const riders = [...current.riders];
+      const from = riders.indexOf(activeRiders[index]);
+      const to = riders.indexOf(destination);
+      [riders[from], riders[to]] = [riders[to], riders[from]];
+      return setLine(current, riders, time);
     });
   };
 
@@ -307,12 +291,10 @@ export const RidePanel = ({
         return current;
       }
 
-      const others = current.riders.filter((entry) => entry.id !== id);
-      return setLine(
-        current,
-        [...others, { ...rider, active: !rider.active }],
-        time,
+      const riders = current.riders.map((entry) =>
+        entry.id === id ? { ...entry, active: !entry.active } : entry,
       );
+      return setLine(current, riders, time);
     });
   };
 
@@ -573,8 +555,6 @@ export const RidePanel = ({
               key={rider.id}
               rider={rider}
               index={index}
-              last={index === active.length - 1}
-              onMove={moveRider}
               onToggle={toggleRider}
               onEditColor={editColor}
               onDuration={setDuration}
@@ -592,7 +572,6 @@ export const RidePanel = ({
                 <RiderRow
                   key={rider.id}
                   rider={rider}
-                  onMove={moveRider}
                   onToggle={toggleRider}
                   onEditColor={editColor}
                   onDuration={setDuration}

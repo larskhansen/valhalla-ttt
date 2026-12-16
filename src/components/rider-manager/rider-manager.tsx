@@ -13,7 +13,7 @@ type RiderOrderButtonsProps = {
   onMove: MoveRider;
 };
 
-export const RiderOrderButtons = ({
+const RiderOrderButtons = ({
   rider,
   first,
   last,

@@ -40,9 +40,18 @@ describe("pull timer", () => {
     const now = 280_001;
     const caughtUp = advanceRide(runningRide, now);
 
-    expect(caughtUp.riders).toEqual([first, second, skipped]);
+    expect(caughtUp.riders).toEqual([first, skipped, second]);
     expect(caughtUp.deadline).toBe(325_000);
     expect(remainingTime(caughtUp, now)).toBe(44_999);
+  });
+
+  test("keeps a sitting-out rider between the same riders across handoffs", () => {
+    const third = { id: "third", name: "Third", seconds: 60, active: true };
+    const ride = { ...runningRide, riders: [first, second, skipped, third] };
+    const rotated = [second, skipped, third, first];
+
+    expect(advanceRide(ride, 100_000).riders).toEqual(rotated);
+    expect(cutPull(ride, 90_000).riders).toEqual(rotated);
   });
 
   test("keeps a paused pull unchanged even after time passes", () => {

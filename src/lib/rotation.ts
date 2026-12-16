@@ -142,19 +142,15 @@ export const setLine = (ride: Ride, riders: Rider[], now: number) => {
   };
 };
 
-export const cutPull = (ride: Ride, now: number) => {
-  const active = ride.riders.filter((rider) => rider.active);
-  const front = active.shift();
-  if (!front) {
-    return ride;
-  }
+const rotateToRider = (riders: Rider[], front: Rider) => {
+  // Rotate the full lineup so riders sitting out keep their place between turns.
+  const index = riders.indexOf(front);
+  return [...riders.slice(index), ...riders.slice(0, index)];
+};
 
-  const riders = [
-    ...active,
-    front,
-    ...ride.riders.filter((rider) => !rider.active),
-  ];
-  return setLine(ride, riders, now);
+export const cutPull = (ride: Ride, now: number) => {
+  const [, next] = ride.riders.filter((rider) => rider.active);
+  return next ? setLine(ride, rotateToRider(ride.riders, next), now) : ride;
 };
 
 export const advanceRide = (ride: Ride, now: number): Ride => {
@@ -183,7 +179,7 @@ export const advanceRide = (ride: Ride, now: number): Ride => {
 
   return {
     ...ride,
-    riders: [...active, ...ride.riders.filter((rider) => !rider.active)],
+    riders: rotateToRider(ride.riders, active[0]),
     deadline,
     total,
     remaining: total,

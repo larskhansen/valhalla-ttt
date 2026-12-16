@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { createElement, useState } from "react";
 import { riderColorNames } from "@/lib/rider-colors";
@@ -163,6 +164,50 @@ const mockDialogs = () => {
     };
   }
 };
+
+test("only shows manual reorder controls in Manage riders", async () => {
+  const { save } = renderPanel();
+  const order = screen.getByRole("list", { name: "Active rider order" });
+  expect(within(order).queryByRole("button", { name: /^Move / })).toBeNull();
+
+  mockDialogs();
+  fireEvent.click(screen.getByRole("button", { name: "Manage riders" }));
+  const manager = screen.getByRole("dialog", { name: "Manage riders" });
+  fireEvent.click(within(manager).getByRole("button", { name: "Move Sam up" }));
+
+  await waitFor(() =>
+    expect(save).toHaveBeenLastCalledWith(
+      expect.objectContaining({ riders: [next, leader] }),
+    ),
+  );
+});
+
+test("rejoins in the same part of the lineup after the leader changes", async () => {
+  const waiting = { id: "kim", name: "Kim", seconds: 30, active: true };
+  const last = { id: "lee", name: "Lee", seconds: 30, active: true };
+  const { save } = renderPanel({
+    ...runningRide,
+    riders: [leader, next, waiting, last],
+  });
+
+  fireEvent.click(screen.getByRole("button", { name: "Sit Sam out" }));
+  expect(save).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      riders: [leader, { ...next, active: false }, waiting, last],
+      deadline: runningRide.deadline,
+    }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Next rider" }));
+  fireEvent.click(
+    screen.getByRole("button", { name: "Rejoin rotation with Sam" }),
+  );
+
+  await waitFor(() =>
+    expect(save).toHaveBeenLastCalledWith(
+      expect.objectContaining({ riders: [waiting, last, leader, next] }),
+    ),
+  );
+});
 
 test("lists eight colors and swaps an occupied color between riders", async () => {
   const { save } = renderPanel({
