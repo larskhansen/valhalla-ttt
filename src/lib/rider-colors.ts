@@ -10,6 +10,7 @@ export const riderColors = {
   Pink: "#F58ABB",
   White: "#FFFFFF",
   Black: "#000000",
+  Turquoise: "#24D8CD",
 } as const;
 
 export type RiderColor = keyof typeof riderColors;

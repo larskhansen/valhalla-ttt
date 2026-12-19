@@ -222,7 +222,7 @@ test("lists eight colors and swaps an occupied color between riders", async () =
     screen.getByRole("button", { name: "Change color for Alice: Red" }),
   );
   const dialog = screen.getByRole("dialog", { name: "Rider color" });
-  expect(dialog.querySelectorAll("li")).toHaveLength(9);
+  expect(dialog.querySelectorAll("li")).toHaveLength(10);
   fireEvent.click(screen.getByRole("button", { name: /Blue.*Swap with Sam/ }));
 
   await waitFor(() => expect(dialog.hasAttribute("open")).toBe(false));
