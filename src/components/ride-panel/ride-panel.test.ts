@@ -222,7 +222,7 @@ test("lists eight colors and swaps an occupied color between riders", async () =
     screen.getByRole("button", { name: "Change color for Alice: Red" }),
   );
   const dialog = screen.getByRole("dialog", { name: "Rider color" });
-  expect(dialog.querySelectorAll("li")).toHaveLength(8);
+  expect(dialog.querySelectorAll("li")).toHaveLength(9);
   fireEvent.click(screen.getByRole("button", { name: /Blue.*Swap with Sam/ }));
 
   await waitFor(() => expect(dialog.hasAttribute("open")).toBe(false));
@@ -240,7 +240,7 @@ test("lists eight colors and swaps an occupied color between riders", async () =
 
 test("assigns the last unused color and prevents adding a ninth rider", async () => {
   const roster = riderColorNames
-    .slice(0, -1)
+    .slice(0, 7)
     .map((color, index) =>
       index === 0
         ? { ...leader, color }

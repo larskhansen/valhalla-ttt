@@ -234,11 +234,11 @@ export const RidePanel = ({
     return updated === current ? Promise.resolve(true) : onSave(updated);
   };
 
-  const toggleTimer = () => {
+  const toggleTimer = async () => {
     if (!running && sound !== "muted") {
       void enableSound();
     }
-    updateRide((current, time) => {
+    await updateRide((current, time) => {
       if (!current.riders.some((rider) => rider.active)) {
         return current;
       }
@@ -253,8 +253,8 @@ export const RidePanel = ({
     });
   };
 
-  const extendPull = () => {
-    updateRide((current, time) => {
+  const extendPull = async () => {
+    await updateRide((current, time) => {
       if (!current.riders.some((rider) => rider.active)) {
         return current;
       }
@@ -267,8 +267,8 @@ export const RidePanel = ({
     });
   };
 
-  const moveRider = (id: string, direction: -1 | 1) => {
-    updateRide((current, time) => {
+  const moveRider = async (id: string, direction: -1 | 1) => {
+    await updateRide((current, time) => {
       const activeRiders = current.riders.filter((rider) => rider.active);
       const index = activeRiders.findIndex((rider) => rider.id === id);
       const destination = activeRiders[index + direction];
@@ -284,8 +284,8 @@ export const RidePanel = ({
     });
   };
 
-  const toggleRider = (id: string) => {
-    updateRide((current, time) => {
+  const toggleRider = async (id: string) => {
+    await updateRide((current, time) => {
       const rider = current.riders.find((entry) => entry.id === id);
       if (!rider) {
         return current;

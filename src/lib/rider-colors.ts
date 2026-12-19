@@ -9,12 +9,13 @@ export const riderColors = {
   Purple: "#7026A8",
   Pink: "#F58ABB",
   White: "#FFFFFF",
+  Black: "#000000",
 } as const;
 
 export type RiderColor = keyof typeof riderColors;
 
 export const riderColorNames = Object.keys(riderColors) as RiderColor[];
-export const maxRiders = riderColorNames.length;
+export const maxRiders = 8;
 
 export const isRiderColor = (value: unknown): value is RiderColor =>
   typeof value === "string" && Object.hasOwn(riderColors, value);

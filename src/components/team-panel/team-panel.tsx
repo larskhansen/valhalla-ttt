@@ -45,12 +45,12 @@ export const TeamPanel = ({ initialTeam }: { initialTeam: Team }) => {
               : current,
           );
         }
-      } catch (failure) {
+      } catch (error) {
         if (
           !disposed &&
           !operation.current &&
-          failure instanceof TeamRequestError &&
-          failure.status === 401
+          error instanceof TeamRequestError &&
+          error.status === 401
         ) {
           window.location.reload();
         }

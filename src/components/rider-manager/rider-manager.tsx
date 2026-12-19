@@ -145,11 +145,10 @@ export const RiderManager = ({
           defaultValue={rider.seconds}
           onBlur={async (event) => {
             const input = event.currentTarget;
-            if (!input.validity.valid) {
-              input.value = String(rider.seconds);
-            } else if (
-              input.valueAsNumber !== rider.seconds &&
-              !(await onDuration(rider.id, input.valueAsNumber))
+            if (
+              !input.validity.valid ||
+              (input.valueAsNumber !== rider.seconds &&
+                !(await onDuration(rider.id, input.valueAsNumber)))
             ) {
               input.value = String(rider.seconds);
             }
